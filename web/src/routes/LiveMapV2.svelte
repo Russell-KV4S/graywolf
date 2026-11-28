@@ -2366,7 +2366,8 @@
      which lives outside this component, so these rules must be :global. */
   :global(.stn-popup) { font-family: var(--font-mono); }
   :global(.stn-hdr) { display: flex; align-items: center; gap: 8px; }
-  :global(.stn-call) { color: #d4a040; font-size: 13px; font-weight: 700; }
+  :global(.stn-call) { color: #d4a040; font-size: 13px; font-weight: 700; text-decoration: none; cursor: pointer; }
+  :global(a.stn-call:hover) { text-decoration: underline; }
   /* Brighter than the app-wide --color-text-dim: on the map's dark overlay
      surface that gray reads as too low-contrast for this metadata to be
      legible at a glance, so these track the popup's own foreground color

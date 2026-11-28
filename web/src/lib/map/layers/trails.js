@@ -362,7 +362,10 @@ function renderDotPopup(props, hasStation) {
 
   let html = `<div class="stn-popup">`;
   html += `<div class="stn-hdr">`;
-  html += `<span class="stn-call">${esc(props.callsign)}</span>`;
+  // LOCAL-ONLY: aprs.fi link, kept off feature/aprs-bulletin-board (see
+  // local/aprs-fi-link branch history).
+  const aprsFiHref = `https://aprs.fi/info/a/${encodeURIComponent(String(props.callsign).toUpperCase())}`;
+  html += `<a class="stn-call" href="${aprsFiHref}" target="_blank" rel="noopener noreferrer">${esc(props.callsign)}</a>`;
   if (dir !== 'IS') {
     html += `<span class="badge ${dirCls}">${esc(dir)}</span>`;
   }

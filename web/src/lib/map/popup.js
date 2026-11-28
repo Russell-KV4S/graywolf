@@ -30,7 +30,11 @@ export function renderStationPopupHTML(s, { hasStation = null, isFavorite = fals
 
   let html = `<div class="stn-popup">`;
   html += `<div class="stn-hdr">`;
-  html += `<span class="stn-call">${esc(s.callsign)}</span>`;
+  // LOCAL-ONLY: links the callsign to its aprs.fi station page. Deliberately
+  // kept off the feature/aprs-bulletin-board branch (and out of PR #345) --
+  // see local/aprs-fi-link branch history for why.
+  const aprsFiHref = `https://aprs.fi/info/a/${encodeURIComponent(s.callsign.toUpperCase())}`;
+  html += `<a class="stn-call" href="${aprsFiHref}" target="_blank" rel="noopener noreferrer">${esc(s.callsign)}</a>`;
   if (s.direction !== 'IS') {
     html += `<span class="badge ${dirCls}">${esc(s.direction)}</span>`;
   }
