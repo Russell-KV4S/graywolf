@@ -27,6 +27,9 @@
   } from '../../api/messages.js';
   import { toasts } from '../../lib/stores.js';
 
+  // onBack is only passed on phones, where this pane replaces the list.
+  let { onBack } = $props();
+
   const WELL_KNOWN_BOTS_SAMPLE = [
     'BLN', 'BLN1', 'BLN2', 'BLN3', 'BLN4', 'BLN5', 'BLN6', 'BLN7', 'BLN8', 'BLN9',
     'NWS', 'SKYWARN', 'SMSGTE', 'EMAIL', 'EMAIL-2', 'APRSM', 'APRSTT', 'BOT',
@@ -149,6 +152,11 @@
 
 <section class="settings-pane" data-testid="tactical-settings-pane">
   <header class="head">
+    {#if onBack}
+      <button type="button" class="back" onclick={onBack} aria-label="Back to conversations" data-testid="tactical-back">
+        <Icon name="chevron-left" size="md" />
+      </button>
+    {/if}
     <div class="title-block">
       <h2 class="title">Tactical callsigns</h2>
       <p class="sub">Short labels like NET, EOC, or ARES-WX broadcast to every station monitoring that label.</p>
@@ -282,6 +290,20 @@
     margin-bottom: 16px;
   }
   .title-block { flex: 1 1 auto; min-width: 0; }
+  .back {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    margin-left: -8px;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    color: var(--color-text);
+    cursor: pointer;
+  }
   .title {
     margin: 0;
     font-size: 16px;

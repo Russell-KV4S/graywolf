@@ -7,6 +7,17 @@
 # route the body references via [text](link) markdown; renderer only
 # accepts internal #/... routes.
 
+- version: "0.14.20"
+  date: "2026-11-28"
+  style: info
+  schema_version: 1
+  link: "#/messages/tactical"
+  title: "Tactical callsigns open on phones"
+  body: |
+    On phones, Manage Tactical Chats now opens the [tactical callsigns](#/messages/tactical) screen, so you can add, edit and delete them.
+
+    Use the back arrow at the top to return to your messages.
+
 - version: "0.14.19"
   date: "2026-11-28"
   style: info
