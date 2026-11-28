@@ -30,6 +30,7 @@ class MessageNotificationManager(
     private val context: Context,
     private val api: GraywolfLocalApi,
     private val ownCallProvider: () -> String = { "Graywolf" },
+    private val prefsProvider: () -> MainActivity.NotificationPrefs = { MainActivity.loadNotificationPrefs(context) },
     var onInboundMessage: ((MessageDto) -> Unit)? = null,
 ) {
     private data class ThreadKey(val kind: String, val key: String)
@@ -50,15 +51,23 @@ class MessageNotificationManager(
         activeInstance = this
         ensureChannel()
         sseThread = Thread({
+            seedExistingUnread()
             var backoffMs = 1_000L
+            var isReconnect = false
             while (running.get()) {
                 try {
+                    if (isReconnect) {
+                        catchUpMissedUnread()
+                    }
+                    isReconnect = true
                     api.streamMessageEvents(isActive = { running.get() }) { event ->
                         backoffMs = 1_000L
                         val msg = event.message ?: return@streamMessageEvents
                         if (shouldNotify(msg) && rememberMessageId(msg.id)) {
                             onInboundMessage?.invoke(msg)
-                            postMessageNotification(msg)
+                            if (prefsProvider().messageEnabled) {
+                                postMessageNotification(msg)
+                            }
                         }
                     }
                 } catch (t: Throwable) {
@@ -77,6 +86,41 @@ class MessageNotificationManager(
         }, "graywolf-msg-sse").apply {
             isDaemon = true
             start()
+        }
+    }
+
+    private fun seedExistingUnread() {
+        try {
+            val convs = api.fetchConversations(limit = 30)
+            for (c in convs) {
+                if (c.unreadCount <= 0) continue
+                val msgs = api.fetchThreadMessages(c.threadKind, c.threadKey, limit = 10)
+                for (m in msgs) {
+                    if (shouldNotify(m)) rememberMessageId(m.id)
+                }
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "seedExistingUnread failed: $t")
+        }
+    }
+
+    private fun catchUpMissedUnread() {
+        try {
+            val convs = api.fetchConversations(limit = 30)
+            for (c in convs) {
+                if (c.unreadCount <= 0) continue
+                val msgs = api.fetchThreadMessages(c.threadKind, c.threadKey, limit = 10)
+                for (m in msgs) {
+                    if (shouldNotify(m) && rememberMessageId(m.id)) {
+                        onInboundMessage?.invoke(m)
+                        if (prefsProvider().messageEnabled) {
+                            postMessageNotification(m)
+                        }
+                    }
+                }
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "catchUpMissedUnread failed: $t")
         }
     }
 

@@ -30,6 +30,7 @@ import com.nw5w.graywolf.binaries.Supervisor
 import com.nw5w.graywolf.gps.GpsAdapter
 import com.nw5w.graywolf.jni.AudioRxCallback
 import com.nw5w.graywolf.jni.ModemBridge
+import com.nw5w.graywolf.notify.ActivityNotificationPoller
 import com.nw5w.graywolf.notify.MessageNotificationManager
 import com.nw5w.graywolf.api.GraywolfLocalApi
 import com.nw5w.graywolf.wear.WearBridgeService
@@ -54,6 +55,7 @@ class GraywolfService : Service() {
     private var platformServer: PlatformServer? = null
     private var gpsAdapter: GpsAdapter? = null
     private var messageNotificationManager: MessageNotificationManager? = null
+    private var activityNotificationPoller: ActivityNotificationPoller? = null
     // Worker that runs the blocking audio/USB HAL init off the main thread
     // (see onCreate). onDestroy joins it before tearing those resources down.
     @Volatile private var startupThread: Thread? = null
@@ -212,6 +214,7 @@ class GraywolfService : Service() {
 
     private fun startMessageNotifications() {
         messageNotificationManager?.stop()
+        activityNotificationPoller?.stop()
         val api = GraywolfLocalApi(tokenProvider = { (application as GraywolfApp).bearerToken })
         val mgr = MessageNotificationManager(
             context = applicationContext,
@@ -223,6 +226,13 @@ class GraywolfService : Service() {
         )
         messageNotificationManager = mgr
         mgr.start()
+
+        val poller = ActivityNotificationPoller(
+            context = applicationContext,
+            api = api,
+        )
+        activityNotificationPoller = poller
+        poller.start()
     }
 
     private fun supervisorRestart(): Boolean {
@@ -230,6 +240,8 @@ class GraywolfService : Service() {
         goListenerReady = false
         messageNotificationManager?.stop()
         messageNotificationManager = null
+        activityNotificationPoller?.stop()
+        activityNotificationPoller = null
         audioPump.stop()
         goLauncher?.stop()
         ModemBridge.modemStop()
@@ -548,6 +560,8 @@ class GraywolfService : Service() {
         gpsAdapter = null
         messageNotificationManager?.stop()
         messageNotificationManager = null
+        activityNotificationPoller?.stop()
+        activityNotificationPoller = null
         goLauncher?.stop()
         audioPump.stop()
         audioTxPump?.stop()

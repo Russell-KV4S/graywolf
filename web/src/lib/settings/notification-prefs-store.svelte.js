@@ -124,6 +124,19 @@ export const notificationPrefsState = (() => {
   let stationNewIncludeWeather = $state(readEnabled(LS_STATION_NEW_INCLUDE_WEATHER, false));
   const supported = typeof window !== 'undefined' && typeof Notification !== 'undefined';
 
+  function syncToAndroid() {
+    globalThis.GraywolfWebInterface?.setNotificationPrefs?.(
+      messageEnabled,
+      bulletinEnabled,
+      stationEmergencyEnabled,
+      stationFavoriteEnabled,
+      stationNewEnabled,
+      stationNewThresholdSecs,
+      stationNewIncludeWeather,
+    );
+  }
+  syncToAndroid();
+
   return {
     get mode() {
       return mode;
@@ -164,22 +177,27 @@ export const notificationPrefsState = (() => {
     setMessageEnabled(v) {
       messageEnabled = !!v;
       writeEnabled(LS_MESSAGE_ENABLED, messageEnabled);
+      syncToAndroid();
     },
     setBulletinEnabled(v) {
       bulletinEnabled = !!v;
       writeEnabled(LS_BULLETIN_ENABLED, bulletinEnabled);
+      syncToAndroid();
     },
     setStationEmergencyEnabled(v) {
       stationEmergencyEnabled = !!v;
       writeEnabled(LS_STATION_EMERGENCY_ENABLED, stationEmergencyEnabled);
+      syncToAndroid();
     },
     setStationNewEnabled(v) {
       stationNewEnabled = !!v;
       writeEnabled(LS_STATION_NEW_ENABLED, stationNewEnabled);
+      syncToAndroid();
     },
     setStationFavoriteEnabled(v) {
       stationFavoriteEnabled = !!v;
       writeEnabled(LS_STATION_FAVORITE_ENABLED, stationFavoriteEnabled);
+      syncToAndroid();
     },
     setStationNewThresholdSecs(secs) {
       stationNewThresholdSecs = parseStationNewThresholdSecs(String(secs));
@@ -188,10 +206,12 @@ export const notificationPrefsState = (() => {
       } catch {
         /* ignore */
       }
+      syncToAndroid();
     },
     setStationNewIncludeWeather(v) {
       stationNewIncludeWeather = !!v;
       writeEnabled(LS_STATION_NEW_INCLUDE_WEATHER, stationNewIncludeWeather);
+      syncToAndroid();
     },
     /**
      * Called from the Preferences mode picker. Requesting 'os'/'both'

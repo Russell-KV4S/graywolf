@@ -441,7 +441,7 @@ section), [`../handbook/kiss-bluetooth.html`](../handbook/kiss-bluetooth.html),
 | Audio capture / playback pumps | `audio/AudioPump.kt`, `audio/AudioTxPump.kt`, `audio/AudioTxTest.kt` |
 | GPS adapter | `gps/GpsAdapter.kt` |
 | Local Go REST/SSE client & station history filter | `api/GraywolfLocalApi.kt`, `api/StationHistoryFilter.kt` |
-| Native APRS message notifications & inline reply | `notify/MessageNotificationManager.kt`, `notify/MessageReplyReceiver.kt` |
+| Native APRS notifications & background pollers | `notify/MessageNotificationManager.kt`, `notify/MessageReplyReceiver.kt`, `notify/ActivityNotificationPoller.kt` (bulletins, emergencies, favorites, new stations) |
 | Android Auto projection UI & APRS map surface | `car/GraywolfCarAppService.kt`, `car/GraywolfCarMapScreen.kt`, `car/AprsMapSurfaceRenderer.kt`, `car/AprsMapProjection.kt` |
 | Wear OS phone bridge & companion watch app | `wear/WearBridgeService.kt`, `wear/WearProtocol.kt`, and `android/wear/` (`WearMainActivity.kt`, `PhoneBridgeClient.kt`, `WearModels.kt`, `QuickRepliesStore.kt`) |
 

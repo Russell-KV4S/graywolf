@@ -18,6 +18,7 @@ import android.os.PowerManager
 import android.provider.DocumentsContract
 import android.provider.Settings
 import android.util.Log
+import android.view.ViewGroup
 import com.nw5w.graywolf.usb.UsbPttAdapter
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -25,6 +26,7 @@ import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -37,6 +39,7 @@ import java.net.URL
 import kotlin.concurrent.thread
 
 class MainActivity : Activity() {
+    private lateinit var rootContainer: FrameLayout
     private lateinit var webView: WebView
     private val mainHandler = Handler(Looper.getMainLooper())
     private var didReloadOnError = false
@@ -96,6 +99,20 @@ class MainActivity : Activity() {
                     onMapFilterPrefsChanged = { rfOnly, directRxOnly ->
                         saveMapFilterPrefs(this, rfOnly, directRxOnly)
                     },
+                    onNotificationPrefsChanged = { msg, bln, emg, fav, nw, thresh, wx ->
+                        saveNotificationPrefs(
+                            this,
+                            NotificationPrefs(
+                                messageEnabled = msg,
+                                bulletinEnabled = bln,
+                                stationEmergencyEnabled = emg,
+                                stationFavoriteEnabled = fav,
+                                stationNewEnabled = nw,
+                                stationNewThresholdSecs = thresh,
+                                stationNewIncludeWeather = wx,
+                            ),
+                        )
+                    },
                 ),
                 "GraywolfWebInterface",
             )
@@ -150,7 +167,17 @@ class MainActivity : Activity() {
                 }
             }
         }
-        setContentView(webView)
+        rootContainer = FrameLayout(this).apply {
+            setBackgroundColor(getColor(R.color.chrome_bg))
+            addView(
+                webView,
+                FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                ),
+            )
+        }
+        setContentView(rootContainer)
         applyWindowInsets()
         ensurePerms()
     }
@@ -192,14 +219,19 @@ class MainActivity : Activity() {
      */
     private fun applyWindowInsets() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        // The padded inset strips render the WebView's own background; paint it
-        // the chrome's dark tone so the bars don't flash white over the page.
-        webView.setBackgroundColor(getColor(R.color.chrome_bg))
-        ViewCompat.setOnApplyWindowInsetsListener(webView) { v, insets ->
+        // Paint both rootContainer and webView with chrome_bg so the IME/nav
+        // bar padding strips blend seamlessly over the dark UI.
+        val chromeBg = getColor(R.color.chrome_bg)
+        rootContainer.setBackgroundColor(chromeBg)
+        webView.setBackgroundColor(chromeBg)
+        // Apply left/right/bottom(IME) padding on the parent FrameLayout rather
+        // than on webView itself: Chromium does not shrink window.innerHeight
+        // when WebView carries its own padding, whereas shrinking the parent
+        // FrameLayout's content bounds reduces WebView height directly so the
+        // sticky ComposeBar stays above Gboard.
+        ViewCompat.setOnApplyWindowInsetsListener(rootContainer) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
-            // Top stays 0 on the WebView: the fixed top bar reserves the
-            // status-bar strip in CSS, using the inset we hand it below (GH #390).
             v.setPadding(bars.left, 0, bars.right, maxOf(bars.bottom, ime.bottom))
             // Feed the real status-bar inset to CSS as --android-inset-top.
             // Insets are physical px; CSS works in density-independent px. Ceil
@@ -212,6 +244,7 @@ class MainActivity : Activity() {
             }
             insets
         }
+        ViewCompat.requestApplyInsets(rootContainer)
     }
 
     /**
@@ -526,6 +559,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        isForeground = true
         if (!batteryOptIntentChecked) {
             batteryOptIntentChecked = true
             maybeRequestBatteryOptWhitelist()
@@ -566,6 +600,11 @@ class MainActivity : Activity() {
         markBatteryOptWhitelistRequested(this)
     }
 
+    override fun onPause() {
+        isForeground = false
+        super.onPause()
+    }
+
     override fun onDestroy() {
         pendingFileChooserCallback?.onReceiveValue(null)
         pendingFileChooserCallback = null
@@ -574,6 +613,16 @@ class MainActivity : Activity() {
         if (::webView.isInitialized) webView.destroy()
         super.onDestroy()
     }
+
+    data class NotificationPrefs(
+        val messageEnabled: Boolean = true,
+        val bulletinEnabled: Boolean = true,
+        val stationEmergencyEnabled: Boolean = true,
+        val stationFavoriteEnabled: Boolean = true,
+        val stationNewEnabled: Boolean = false,
+        val stationNewThresholdSecs: Int = 7200,
+        val stationNewIncludeWeather: Boolean = false,
+    )
 
     companion object {
         private const val TAG = "MainActivity"
@@ -632,10 +681,52 @@ class MainActivity : Activity() {
         const val EXTRA_HASH_ROUTE = "com.nw5w.graywolf.EXTRA_HASH_ROUTE"
         private const val PREF_RF_ONLY = "map_filter_rf_only"
         private const val PREF_DIRECT_RX_ONLY = "map_filter_direct_rx_only"
-        private val HASH_ROUTE_REGEX = Regex("^#/messages\\?thread=(dm|tactical):[A-Za-z0-9_.:-]+$")
+        private const val PREF_NOTIFY_MSG = "notify_message_enabled"
+        private const val PREF_NOTIFY_BLN = "notify_bulletin_enabled"
+        private const val PREF_NOTIFY_EMG = "notify_station_emergency_enabled"
+        private const val PREF_NOTIFY_FAV = "notify_station_favorite_enabled"
+        private const val PREF_NOTIFY_NEW = "notify_station_new_enabled"
+        private const val PREF_NOTIFY_THRESH = "notify_station_new_threshold_secs"
+        private const val PREF_NOTIFY_WX = "notify_station_new_include_weather"
+
+        @Volatile
+        var isForeground: Boolean = false
+            private set
+
+        private val HASH_ROUTE_PATTERNS = listOf(
+            Regex("^#/messages\\?thread=(dm|tactical):[A-Za-z0-9_.:-]+$"),
+            Regex("^#/bulletins\\?focus=[0-9]+$"),
+            Regex("^#/map\\?focus=[A-Za-z0-9_.:-]+&lat=-?[0-9]+(\\.[0-9]+)?&lon=-?[0-9]+(\\.[0-9]+)?$"),
+        )
 
         internal fun sanitizeHashRoute(raw: String?): String? =
-            raw?.takeIf { HASH_ROUTE_REGEX.matches(it) }
+            raw?.takeIf { candidate -> HASH_ROUTE_PATTERNS.any { it.matches(candidate) } }
+
+        fun saveNotificationPrefs(ctx: Context, prefs: NotificationPrefs) {
+            ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(PREF_NOTIFY_MSG, prefs.messageEnabled)
+                .putBoolean(PREF_NOTIFY_BLN, prefs.bulletinEnabled)
+                .putBoolean(PREF_NOTIFY_EMG, prefs.stationEmergencyEnabled)
+                .putBoolean(PREF_NOTIFY_FAV, prefs.stationFavoriteEnabled)
+                .putBoolean(PREF_NOTIFY_NEW, prefs.stationNewEnabled)
+                .putInt(PREF_NOTIFY_THRESH, prefs.stationNewThresholdSecs.coerceAtLeast(0))
+                .putBoolean(PREF_NOTIFY_WX, prefs.stationNewIncludeWeather)
+                .apply()
+        }
+
+        fun loadNotificationPrefs(ctx: Context): NotificationPrefs {
+            val prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            return NotificationPrefs(
+                messageEnabled = prefs.getBoolean(PREF_NOTIFY_MSG, true),
+                bulletinEnabled = prefs.getBoolean(PREF_NOTIFY_BLN, true),
+                stationEmergencyEnabled = prefs.getBoolean(PREF_NOTIFY_EMG, true),
+                stationFavoriteEnabled = prefs.getBoolean(PREF_NOTIFY_FAV, true),
+                stationNewEnabled = prefs.getBoolean(PREF_NOTIFY_NEW, false),
+                stationNewThresholdSecs = prefs.getInt(PREF_NOTIFY_THRESH, 7200).coerceAtLeast(0),
+                stationNewIncludeWeather = prefs.getBoolean(PREF_NOTIFY_WX, false),
+            )
+        }
 
         fun saveMapFilterPrefs(ctx: Context, rfOnly: Boolean, directRxOnly: Boolean) {
             ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

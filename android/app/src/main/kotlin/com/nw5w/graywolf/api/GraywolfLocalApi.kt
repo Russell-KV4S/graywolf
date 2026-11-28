@@ -101,6 +101,42 @@ data class MessageChangeEvent(
     val message: MessageDto?,
 )
 
+data class BulletinDto(
+    val id: Long,
+    val direction: String,
+    val slot: String,
+    val fromCall: String,
+    val text: String,
+    val isAnnouncement: Boolean,
+    val unread: Boolean,
+    val createdAt: String,
+    val updatedAt: String,
+)
+
+data class StationAlertDto(
+    val callsign: String,
+    val statusCode: Int,
+    val statusText: String,
+    val lat: Double,
+    val lon: Double,
+    val lastHeard: String,
+)
+
+data class StationRosterDto(
+    val callsign: String,
+    val symbolTable: String,
+    val symbolCode: String,
+    val lat: Double,
+    val lon: Double,
+    val direction: String,
+    val gated: Boolean,
+    val lastDirectHeard: String,
+    val lastHeard: String,
+    val isDigipeater: Boolean,
+    val isWeatherStation: Boolean,
+    val isRepeater: Boolean,
+)
+
 /**
  * Synchronous HTTP + SSE client for Graywolf's loopback Go REST API (`http://127.0.0.1:8080`).
  * Every method is safe to call from background threads/coroutines.
@@ -170,6 +206,21 @@ class GraywolfLocalApi(
     fun markMessageRead(messageId: Long): Boolean {
         val code = post("/api/messages/$messageId/read", null)?.first ?: return false
         return code in 200..299
+    }
+
+    fun fetchUnreadBulletins(): List<BulletinDto> {
+        val body = get("/api/bulletins?direction=in&unread_only=true") ?: return emptyList()
+        return parseBulletinsJson(body)
+    }
+
+    fun fetchStationAlerts(): List<StationAlertDto> {
+        val body = get("/api/stations/alerts") ?: return emptyList()
+        return parseStationAlertsJson(body)
+    }
+
+    fun fetchStationRoster(): List<StationRosterDto> {
+        val body = get("/api/stations/roster") ?: return emptyList()
+        return parseStationRosterJson(body)
     }
 
     /**
@@ -453,5 +504,83 @@ class GraywolfLocalApi(
             isAck = obj.optBoolean("is_ack", false),
             isBulletin = obj.optBoolean("is_bulletin", false),
         )
+
+        internal fun parseBulletinsJson(json: String): List<BulletinDto> {
+            val trimmed = json.trim()
+            if (!trimmed.startsWith("[")) return emptyList()
+            val arr = JSONArray(trimmed)
+            val out = ArrayList<BulletinDto>(arr.length())
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                out.add(
+                    BulletinDto(
+                        id = obj.optLong("id", 0L),
+                        direction = obj.optString("direction", ""),
+                        slot = obj.optString("slot", ""),
+                        fromCall = obj.optString("from_call", ""),
+                        text = obj.optString("text", ""),
+                        isAnnouncement = obj.optBoolean("is_announcement", false),
+                        unread = obj.optBoolean("unread", false),
+                        createdAt = obj.optString("created_at", ""),
+                        updatedAt = obj.optString("updated_at", ""),
+                    ),
+                )
+            }
+            return out
+        }
+
+        internal fun parseStationAlertsJson(json: String): List<StationAlertDto> {
+            val trimmed = json.trim()
+            if (!trimmed.startsWith("[")) return emptyList()
+            val arr = JSONArray(trimmed)
+            val out = ArrayList<StationAlertDto>(arr.length())
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val lat = obj.optDouble("lat", Double.NaN)
+                val lon = obj.optDouble("lon", Double.NaN)
+                if (lat.isNaN() || lon.isNaN()) continue
+                out.add(
+                    StationAlertDto(
+                        callsign = obj.optString("callsign", ""),
+                        statusCode = obj.optInt("status_code", 0),
+                        statusText = obj.optString("status_text", ""),
+                        lat = lat,
+                        lon = lon,
+                        lastHeard = obj.optString("last_heard", ""),
+                    ),
+                )
+            }
+            return out
+        }
+
+        internal fun parseStationRosterJson(json: String): List<StationRosterDto> {
+            val trimmed = json.trim()
+            if (!trimmed.startsWith("[")) return emptyList()
+            val arr = JSONArray(trimmed)
+            val out = ArrayList<StationRosterDto>(arr.length())
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val lat = obj.optDouble("lat", Double.NaN)
+                val lon = obj.optDouble("lon", Double.NaN)
+                if (lat.isNaN() || lon.isNaN()) continue
+                out.add(
+                    StationRosterDto(
+                        callsign = obj.optString("callsign", ""),
+                        symbolTable = obj.optString("symbol_table", "/"),
+                        symbolCode = obj.optString("symbol_code", ">"),
+                        lat = lat,
+                        lon = lon,
+                        direction = obj.optString("direction", ""),
+                        gated = obj.optBoolean("gated", false),
+                        lastDirectHeard = obj.optString("last_direct_heard", ""),
+                        lastHeard = obj.optString("last_heard", ""),
+                        isDigipeater = obj.optBoolean("is_digipeater", false),
+                        isWeatherStation = obj.optBoolean("is_weather_station", false),
+                        isRepeater = obj.optBoolean("is_repeater", false),
+                    ),
+                )
+            }
+            return out
+        }
     }
 }

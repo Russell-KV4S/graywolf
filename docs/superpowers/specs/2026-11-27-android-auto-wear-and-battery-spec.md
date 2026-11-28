@@ -53,7 +53,10 @@ All battery improvements preserve continuous background APRS RX, PTT/TX capabili
     - `NotificationCompat.WearableExtender` offline-available metadata,
     - Content `PendingIntent` deep-linking into `MainActivity` (`EXTRA_HASH_ROUTE` validated against `^#/messages\?thread=(dm|tactical):[A-Za-z0-9_.:-]+$`).
   - Invokes `onInboundMessage` hook so paired Wear OS watches receive live pushes.
+  - Seeds existing unread messages on startup and catches up missed unread threads across SSE reconnects.
 - **`android/app/.../notify/MessageReplyReceiver.kt`**: Handles broadcast reply/mark-read actions asynchronously via `goAsync()`, calling `POST /api/messages` and `POST /api/messages/{id}/read`, then updating or canceling the notification cleanly.
+- **`android/app/.../notify/ActivityNotificationPoller.kt`**: Runs a 30s background poll loop inside `GraywolfService` evaluating incoming unread bulletins (`/api/bulletins?direction=in&unread_only=true`), emergency assertions (`/api/stations/alerts`), favorites, and newly-heard stations (`/api/stations/roster`) against persisted `knownStations` and preferences synced from `notification-prefs-store.svelte.js` (`WebAppInterface.setNotificationPrefs`), posting high-priority native notifications whenever the UI is backgrounded/closed (or immediately for emergencies).
+- **Soft Keyboard WebView Sizing (`MainActivity.kt`, `web/src/app.css`)**: Wraps `WebView` in a `FrameLayout` receiving system/IME bottom padding so Chromium's visual viewport shrinks cleanly above Gboard, and removes the conflicting `height: 100vh` override on `body.messages-thread-open .main-content.full-bleed` so `ComposeBar` and the Send button remain visible above the keyboard.
 
 ---
 

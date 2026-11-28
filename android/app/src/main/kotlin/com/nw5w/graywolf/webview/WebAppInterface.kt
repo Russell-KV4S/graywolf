@@ -31,10 +31,40 @@ class WebAppInterface(
     private val requestBtPermission: (callbackId: String) -> Unit = {},
     private val requestBackupSave: (includeHistory: Boolean, filename: String, callbackId: String) -> Unit = { _, _, _ -> },
     private val onMapFilterPrefsChanged: (rfOnly: Boolean, directRxOnly: Boolean) -> Unit = { _, _ -> },
+    private val onNotificationPrefsChanged: (
+        messageEnabled: Boolean,
+        bulletinEnabled: Boolean,
+        stationEmergencyEnabled: Boolean,
+        stationFavoriteEnabled: Boolean,
+        stationNewEnabled: Boolean,
+        stationNewThresholdSecs: Int,
+        stationNewIncludeWeather: Boolean,
+    ) -> Unit = { _, _, _, _, _, _, _ -> },
 ) {
     @JavascriptInterface
     fun setMapFilterPrefs(rfOnly: Boolean, directRxOnly: Boolean) {
         onMapFilterPrefsChanged(rfOnly, directRxOnly)
+    }
+
+    @JavascriptInterface
+    fun setNotificationPrefs(
+        messageEnabled: Boolean,
+        bulletinEnabled: Boolean,
+        stationEmergencyEnabled: Boolean,
+        stationFavoriteEnabled: Boolean,
+        stationNewEnabled: Boolean,
+        stationNewThresholdSecs: Int,
+        stationNewIncludeWeather: Boolean,
+    ) {
+        onNotificationPrefsChanged(
+            messageEnabled,
+            bulletinEnabled,
+            stationEmergencyEnabled,
+            stationFavoriteEnabled,
+            stationNewEnabled,
+            stationNewThresholdSecs,
+            stationNewIncludeWeather,
+        )
     }
 
     @JavascriptInterface
