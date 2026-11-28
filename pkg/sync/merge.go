@@ -425,10 +425,11 @@ func mergeSettings(ctx context.Context, store *configstore.Store, snap *Settings
 			if err := store.CreateTacticalCallsign(ctx, &want); err != nil {
 				return false, "", err
 			}
-		} else if ex.Alias != want.Alias || ex.Enabled != want.Enabled {
+		} else if ex.Alias != want.Alias || ex.Enabled != want.Enabled || ex.RFOnly != want.RFOnly {
 			if err := db.Model(&configstore.TacticalCallsign{}).Where("id = ?", ex.ID).UpdateColumns(map[string]any{
 				"alias":   want.Alias,
 				"enabled": want.Enabled,
+				"rf_only": want.RFOnly,
 			}).Error; err != nil {
 				return false, "", err
 			}

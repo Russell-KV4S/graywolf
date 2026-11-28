@@ -1681,3 +1681,44 @@ func TestRouterBulletinSinkErrorDropsPacketGracefully(t *testing.T) {
 	// If the router is still alive it will auto-ACK the DM; no panic = pass.
 	time.Sleep(200 * time.Millisecond)
 }
+
+func TestRouterRFOnlyTacticalDropsInternetCopies(t *testing.T) {
+	r, store, _, _, _, _, cleanup := buildRouter(t, "N0CALL", []string{"NET", "EOC"})
+	defer cleanup()
+	r.cfg.TacticalSet.StoreRFOnly(map[string]struct{}{"NET": {}})
+
+	gated := makeMessagePacket(t, "W1ABC", "NET", "gated", "", aprs.DirectionRF)
+	gated.Path = []string{"TCPIP*", "qAC"}
+	for _, pkt := range []*aprs.DecodedAPRSPacket{
+		makeMessagePacket(t, "W1ABC", "NET", "from is", "", aprs.DirectionIS),
+		gated,
+		makeMessagePacket(t, "W1ABC", "NET", "over rf", "", aprs.DirectionRF),
+		makeMessagePacket(t, "W1ABC", "EOC", "unrestricted", "", aprs.DirectionIS),
+	} {
+		r.classify(context.Background(), pkt)
+	}
+
+	rows, _, err := store.List(context.Background(), Filter{})
+	if err != nil {
+		t.Fatalf("List: %v", err)
+	}
+	got := map[string]bool{}
+	for _, m := range rows {
+		got[m.Text] = true
+	}
+	if len(rows) != 2 || !got["over rf"] || !got["unrestricted"] {
+		t.Fatalf("stored = %v, want only \"over rf\" and \"unrestricted\"", got)
+	}
+}
+
+func TestFromInternetThirdParty(t *testing.T) {
+	for path, want := range map[string]bool{"TCPIP*": true, "TCPXX*": true, "WIDE1-1": false} {
+		pkt := &aprs.DecodedAPRSPacket{
+			Direction:  aprs.DirectionRF,
+			ThirdParty: &aprs.DecodedAPRSPacket{Path: []string{path}},
+		}
+		if got := FromInternet(pkt); got != want {
+			t.Errorf("FromInternet(third-party %s) = %v, want %v", path, got, want)
+		}
+	}
+}

@@ -7,6 +7,17 @@
 # route the body references via [text](link) markdown; renderer only
 # accepts internal #/... routes.
 
+- version: "0.14.21"
+  date: "2026-11-28"
+  style: info
+  schema_version: 1
+  link: "#/messages/tactical"
+  title: "RF only option for tactical callsigns"
+  body: |
+    You can now set a tactical callsign to RF only. Messages for it that come from APRS-IS are ignored, including ones an iGate relays over the air.
+
+    Turn it on by editing the callsign under [tactical callsigns](#/messages/tactical). It is off by default. If you sync between devices, update all of them.
+
 - version: "0.14.20"
   date: "2026-11-28"
   style: info

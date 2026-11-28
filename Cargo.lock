@@ -497,7 +497,7 @@ dependencies = [
 
 [[package]]
 name = "graywolf-demod"
-version = "0.14.20"
+version = "0.14.21"
 dependencies = [
  "android_logger",
  "bytes",

@@ -42,7 +42,7 @@
   /** Dialog state */
   let modalOpen = $state(false);
   let editing = $state(null); // row being edited, or null for "new"
-  let form = $state({ callsign: '', alias: '', enabled: true });
+  let form = $state({ callsign: '', alias: '', enabled: true, rfOnly: false });
   let formError = $state('');
   let saving = $state(false);
 
@@ -70,14 +70,14 @@
 
   function openCreate() {
     editing = null;
-    form = { callsign: '', alias: '', enabled: true };
+    form = { callsign: '', alias: '', enabled: true, rfOnly: false };
     formError = '';
     modalOpen = true;
   }
 
   function openEdit(row) {
     editing = row;
-    form = { callsign: row.callsign || '', alias: row.alias || '', enabled: row.enabled !== false };
+    form = { callsign: row.callsign || '', alias: row.alias || '', enabled: row.enabled !== false, rfOnly: !!row.rf_only };
     formError = '';
     modalOpen = true;
   }
@@ -98,7 +98,7 @@
     if (err) { formError = err; return; }
     saving = true;
     const call = (form.callsign || '').trim().toUpperCase();
-    const payload = { callsign: call, alias: (form.alias || '').trim(), enabled: !!form.enabled };
+    const payload = { callsign: call, alias: (form.alias || '').trim(), enabled: !!form.enabled, rf_only: !!form.rfOnly };
     try {
       if (editing) {
         await updateTactical(editing.id, payload);
@@ -189,6 +189,9 @@
             <li class="row">
               <div class="row-text">
                 <span class="row-call">{row.callsign}</span>
+                {#if row.rf_only}
+                  <span class="row-alias">RF only</span>
+                {/if}
                 {#if row.alias}
                   <span class="row-alias">{row.alias}</span>
                 {/if}
@@ -246,6 +249,10 @@
     </div>
     <div class="field toggle-field">
       <Toggle bind:checked={form.enabled} label="Monitor now" />
+    </div>
+    <div class="field toggle-field">
+      <Toggle bind:checked={form.rfOnly} label="RF only" />
+      <p class="help">Ignore messages on this tactical that come from APRS-IS, including ones an iGate relays onto RF.</p>
     </div>
     {#if formError}
       <p class="err" role="alert">{formError}</p>
