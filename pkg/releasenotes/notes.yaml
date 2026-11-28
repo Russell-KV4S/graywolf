@@ -7,6 +7,19 @@
 # route the body references via [text](link) markdown; renderer only
 # accepts internal #/... routes.
 
+- version: "0.14.18"
+  date: "2026-11-28"
+  style: info
+  schema_version: 1
+  link: "#/preferences/sync"
+  title: "Sync finishes before Graywolf closes"
+  body: |
+    When you shut Graywolf down, it now does one last [Sync](#/preferences/sync) before it finishes closing, so your latest messages and settings are not left behind.
+
+    On Android, tapping Stop or swiping the app away shows "Syncing before closing..." until it is done. If you are offline, Graywolf still closes.
+
+    On Windows, closing the console window with the X only allows about 5 seconds, which may not be enough on a slow connection.
+
 - version: "0.14.17"
   date: "2026-11-28"
   style: info

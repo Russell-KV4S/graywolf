@@ -49,3 +49,27 @@ func TestSyncConfig_RedactsSecretsAndValidatesURL(t *testing.T) {
 		t.Fatalf("unexpected sync DTO: %+v", dto)
 	}
 }
+
+func TestSyncFlush_SkippedWhenDisabled(t *testing.T) {
+	srv, _ := newTestServer(t)
+	srv.SetSyncEngine(gwsync.NewEngine(srv.store, nil, nil))
+
+	mux := http.NewServeMux()
+	srv.RegisterRoutes(mux)
+
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/sync/flush", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("POST /api/sync/flush got %d: %s", rec.Code, rec.Body.String())
+	}
+	var resp struct {
+		OK      bool `json:"ok"`
+		Skipped bool `json:"skipped"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if !resp.OK || !resp.Skipped {
+		t.Fatalf("expected ok+skipped when sync disabled, got %+v", resp)
+	}
+}

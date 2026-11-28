@@ -44,16 +44,16 @@ type SyncedPosition struct {
 }
 
 type SyncedStation struct {
-	Key        string               `json:"key"`
-	Callsign   string               `json:"callsign"`
-	IsObject   bool                 `json:"is_object,omitempty"`
-	Source     string               `json:"source,omitempty"`
-	Symbol     [2]byte              `json:"symbol"`
-	StatusCode int                  `json:"status_code"`
-	StatusText string               `json:"status_text,omitempty"`
+	Key        string                `json:"key"`
+	Callsign   string                `json:"callsign"`
+	IsObject   bool                  `json:"is_object,omitempty"`
+	Source     string                `json:"source,omitempty"`
+	Symbol     [2]byte               `json:"symbol"`
+	StatusCode int                   `json:"status_code"`
+	StatusText string                `json:"status_text,omitempty"`
 	Weather    *stationcache.Weather `json:"weather,omitempty"`
-	Device     *aprs.DeviceInfo     `json:"device,omitempty"`
-	Positions  []SyncedPosition     `json:"positions"`
+	Device     *aprs.DeviceInfo      `json:"device,omitempty"`
+	Positions  []SyncedPosition      `json:"positions"`
 }
 
 type RxHistoryPayload struct {

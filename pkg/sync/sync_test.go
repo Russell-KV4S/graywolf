@@ -231,6 +231,12 @@ func TestTwoDeviceEndToEndSync(t *testing.T) {
 	if err := storeA.CreateFavoriteStation(ctx, &configstore.FavoriteStation{Callsign: "N4WXI", Note: "Friend"}); err != nil {
 		t.Fatal(err)
 	}
+	if err := storeA.CreateExcludedStation(ctx, &configstore.ExcludedStation{Callsign: "W4DIG", Note: "local digi"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := storeA.CreateBlockedCallsign(ctx, &configstore.BlockedCallsign{Callsign: "N0SPAM", Note: "spam", Enabled: true}); err != nil {
+		t.Fatal(err)
+	}
 	if err := storeA.UpsertUnitsConfig(ctx, configstore.UnitsConfig{System: "metric"}); err != nil {
 		t.Fatal(err)
 	}
@@ -312,6 +318,14 @@ func TestTwoDeviceEndToEndSync(t *testing.T) {
 	favB, _ := storeB.ListFavoriteStations(ctx)
 	if len(favB) != 1 || favB[0].Callsign != "N4WXI" {
 		t.Fatalf("favorites not synced on B: %+v", favB)
+	}
+	exclB, _ := storeB.ListExcludedStations(ctx)
+	if len(exclB) != 1 || exclB[0].Callsign != "W4DIG" || exclB[0].Note != "local digi" {
+		t.Fatalf("exclusions not synced on B: %+v", exclB)
+	}
+	blkB, _ := storeB.ListBlockedCallsigns(ctx)
+	if len(blkB) != 1 || blkB[0].Callsign != "N0SPAM" || !blkB[0].Enabled {
+		t.Fatalf("blocked callsigns not synced on B: %+v", blkB)
 	}
 	unitsB, _ := storeB.GetUnitsConfig(ctx)
 	themeB, _ := storeB.GetThemeConfig(ctx)

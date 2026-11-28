@@ -117,7 +117,9 @@ class GoLauncher(
     companion object {
         private const val TAG_STDOUT = "GraywolfGo"
         private const val TAG_STDERR = "GraywolfGoErr"
-        private const val STOP_WAIT_MS = 1_500L
+        // Long enough for the Go child to finish its graceful unwind,
+        // including the final encrypted-sync flush, before SIGKILL.
+        private const val STOP_WAIT_MS = 4_000L
         private const val FORCE_WAIT_MS = 500L
     }
 }

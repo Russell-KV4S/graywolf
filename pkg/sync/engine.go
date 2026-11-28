@@ -22,13 +22,14 @@ import (
 )
 
 const (
-	defaultStartupDelay = 5 * time.Second
-	defaultTickInterval = 2 * time.Minute
-	defaultHTTPTimeout  = 30 * time.Second
-	shutdownFlushWait   = 3 * time.Second
-	maxInitialMessages  = 2000
-	maxSyncStations     = 500
-	maxSyncPosPerStn    = 30
+	defaultStartupDelay   = 5 * time.Second
+	defaultTickInterval   = 2 * time.Minute
+	defaultHTTPTimeout    = 30 * time.Second
+	shutdownFlushWait     = 7 * time.Second
+	recentFlushSkipWindow = 10 * time.Second
+	maxInitialMessages    = 2000
+	maxSyncStations       = 500
+	maxSyncPosPerStn      = 30
 )
 
 type Engine struct {
@@ -37,9 +38,12 @@ type Engine struct {
 	logger       *slog.Logger
 	client       *http.Client
 
-	mu       stdsync.Mutex
-	syncing  atomic.Bool
-	reloadCh chan struct{}
+	mu               stdsync.Mutex
+	cachedPassphrase string
+	cachedKey        []byte
+	lastFlushAt      time.Time
+	syncing          atomic.Bool
+	reloadCh         chan struct{}
 }
 
 func NewEngine(store *configstore.Store, cache *stationcache.PersistentCache, logger *slog.Logger) *Engine {
@@ -119,7 +123,6 @@ func (e *Engine) Run(ctx context.Context) error {
 
 	select {
 	case <-ctx.Done():
-		e.flushOnShutdown()
 		return ctx.Err()
 	case <-startup.C:
 	}
@@ -132,7 +135,6 @@ func (e *Engine) Run(ctx context.Context) error {
 	for {
 		select {
 		case <-ctx.Done():
-			e.flushOnShutdown()
 			return ctx.Err()
 		case <-ticker.C:
 			e.runIfEnabled(ctx)
@@ -152,16 +154,102 @@ func (e *Engine) runIfEnabled(ctx context.Context) {
 	}
 }
 
-func (e *Engine) flushOnShutdown() {
-	cfg, err := e.store.GetSyncConfig(context.Background())
-	if err != nil || !cfg.Enabled {
-		return
+func (e *Engine) deriveKeyLocked(passphrase string) []byte {
+	if passphrase == e.cachedPassphrase && len(e.cachedKey) == 32 {
+		return e.cachedKey
 	}
-	flushCtx, cancel := context.WithTimeout(context.Background(), shutdownFlushWait)
+	key := DeriveKey(passphrase)
+	e.cachedPassphrase = passphrase
+	e.cachedKey = key
+	return key
+}
+
+// FlushBeforeStop performs a bounded sync flush when the caller initiates an
+// explicit stop sequence (for example, Android's pre-stop hook) before tearing
+// down subsystems. Returns ran=false cleanly when sync is disabled.
+func (e *Engine) FlushBeforeStop(ctx context.Context) (SyncSummary, bool, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	cfg, err := e.store.GetSyncConfig(ctx)
+	if err != nil {
+		return SyncSummary{}, false, err
+	}
+	if !cfg.Enabled {
+		return SyncSummary{}, false, nil
+	}
+	flushCtx := ctx
+	var cancel context.CancelFunc
+	if _, hasDeadline := ctx.Deadline(); !hasDeadline {
+		flushCtx, cancel = context.WithTimeout(ctx, shutdownFlushWait)
+		defer cancel()
+	}
+	e.logger.Info("sync: flushing changes before stop")
+	sum, err := e.SyncNow(flushCtx)
+	if err != nil {
+		return sum, true, err
+	}
+	e.mu.Lock()
+	e.lastFlushAt = time.Now()
+	e.mu.Unlock()
+	e.logger.Info("sync: pre-stop flush completed",
+		"pushed_messages", sum.PushedMessages,
+		"pushed_bulletins", sum.PushedBulletins,
+		"pushed_stations", sum.PushedStations,
+		"pushed_settings", sum.PushedSettings,
+		"merged_messages", sum.MergedMessages,
+		"merged_bulletins", sum.MergedBulletins,
+		"merged_stations", sum.MergedStations,
+	)
+	return sum, true, nil
+}
+
+// FlushOnShutdown runs a final bounded sync after active writers have stopped
+// and before storage closes. Skips cleanly if sync is disabled or a pre-stop
+// flush already completed within recentFlushSkipWindow.
+func (e *Engine) FlushOnShutdown(ctx context.Context) (SyncSummary, bool, error) {
+	e.mu.Lock()
+	recentlyFlushed := !e.lastFlushAt.IsZero() && time.Since(e.lastFlushAt) < recentFlushSkipWindow
+	e.mu.Unlock()
+	if recentlyFlushed {
+		e.logger.Info("sync: shutdown flush already completed")
+		return SyncSummary{}, false, nil
+	}
+
+	var (
+		flushCtx context.Context
+		cancel   context.CancelFunc
+	)
+	if ctx != nil && ctx.Err() == nil {
+		flushCtx, cancel = context.WithTimeout(ctx, shutdownFlushWait)
+	} else {
+		flushCtx, cancel = context.WithTimeout(context.Background(), 4*time.Second)
+	}
 	defer cancel()
-	if _, err := e.SyncNow(flushCtx); err != nil {
-		e.logger.Debug("shutdown sync flush skipped/failed", "err", err)
+
+	cfg, err := e.store.GetSyncConfig(flushCtx)
+	if err != nil || !cfg.Enabled {
+		return SyncSummary{}, false, nil
 	}
+
+	e.logger.Info("sync: flushing changes before shutdown")
+	sum, err := e.SyncNow(flushCtx)
+	if err != nil {
+		return sum, true, err
+	}
+	e.mu.Lock()
+	e.lastFlushAt = time.Now()
+	e.mu.Unlock()
+	e.logger.Info("sync: shutdown flush completed",
+		"pushed_messages", sum.PushedMessages,
+		"pushed_bulletins", sum.PushedBulletins,
+		"pushed_stations", sum.PushedStations,
+		"pushed_settings", sum.PushedSettings,
+		"merged_messages", sum.MergedMessages,
+		"merged_bulletins", sum.MergedBulletins,
+		"merged_stations", sum.MergedStations,
+	)
+	return sum, true, nil
 }
 
 // SyncNow pulls unseen encrypted blobs from the relay, merges them locally,
@@ -195,7 +283,7 @@ func (e *Engine) SyncNow(ctx context.Context) (SyncSummary, error) {
 		return summary, err
 	}
 
-	key := DeriveKey(cfg.Passphrase)
+	key := e.deriveKeyLocked(cfg.Passphrase)
 	cursor := cfg.LastPulledSeq
 	settingsUpdatedAt := cfg.SettingsUpdatedAt
 	settingsHash := cfg.LastSettingsHash

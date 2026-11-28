@@ -42,6 +42,7 @@ func (s *Server) registerSync(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/sync/config", s.updateSyncConfig)
 	mux.HandleFunc("POST /api/sync/test", s.testSyncConnection)
 	mux.HandleFunc("POST /api/sync/now", s.runSyncNow)
+	mux.HandleFunc("POST /api/sync/flush", s.flushSyncBeforeStop)
 }
 
 func (s *Server) toSyncDTO(c *configstore.SyncConfig) syncConfigDTO {
@@ -190,5 +191,28 @@ func (s *Server) runSyncNow(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"summary": sum,
 		"config":  s.toSyncDTO(cfg),
+	})
+}
+
+func (s *Server) flushSyncBeforeStop(w http.ResponseWriter, r *http.Request) {
+	if s.syncEngine == nil {
+		writeJSON(w, http.StatusOK, map[string]any{
+			"ok":      true,
+			"skipped": true,
+		})
+		return
+	}
+	sum, ran, err := s.syncEngine.FlushBeforeStop(r.Context())
+	if err != nil {
+		writeJSON(w, http.StatusBadGateway, map[string]any{
+			"ok":    false,
+			"error": err.Error(),
+		})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":      true,
+		"skipped": !ran,
+		"summary": sum,
 	})
 }

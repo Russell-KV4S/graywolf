@@ -208,6 +208,16 @@ class GraywolfLocalApi(
         return code in 200..299
     }
 
+    /**
+     * Asks the Go backend to push any pending encrypted-sync changes before the
+     * service stops. Returns quickly when sync is disabled. Blocking; call off
+     * the main thread.
+     */
+    fun flushSyncBeforeStop(readTimeoutMs: Int = 7_000): Boolean {
+        val code = post("/api/sync/flush", null, readTimeoutMs = readTimeoutMs)?.first ?: return false
+        return code in 200..299
+    }
+
     fun fetchUnreadBulletins(): List<BulletinDto> {
         val body = get("/api/bulletins?direction=in&unread_only=true") ?: return emptyList()
         return parseBulletinsJson(body)
@@ -277,8 +287,8 @@ class GraywolfLocalApi(
         }
     }
 
-    private fun post(path: String, jsonBody: String?): Pair<Int, String>? {
-        val conn = openConnection(path, "POST")
+    private fun post(path: String, jsonBody: String?, readTimeoutMs: Int = 5_000): Pair<Int, String>? {
+        val conn = openConnection(path, "POST", readTimeoutMs = readTimeoutMs)
         conn.doOutput = true
         return try {
             if (jsonBody != null) {

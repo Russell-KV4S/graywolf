@@ -2038,7 +2038,11 @@ func (a *App) syncComponent() namedComponent {
 			if a.syncEngine == nil {
 				return nil
 			}
-			return waitGroup(shutdownCtx, &a.syncWG, "sync")
+			err := waitGroup(shutdownCtx, &a.syncWG, "sync")
+			if _, _, ferr := a.syncEngine.FlushOnShutdown(shutdownCtx); ferr != nil {
+				a.logger.Warn("sync: shutdown flush failed", "err", ferr)
+			}
+			return err
 		},
 	}
 }
@@ -3318,6 +3322,7 @@ func (a *App) httpComponent() namedComponent {
 		name: "http",
 		start: func(ctx context.Context) error {
 			a.logBanner()
+			a.httpSrv.BaseContext = func(net.Listener) context.Context { return ctx }
 			ln, lerr := net.Listen("tcp", a.httpSrv.Addr)
 			if lerr != nil {
 				a.logger.Error("http: listen failed", "addr", a.httpSrv.Addr, "err", lerr)
@@ -3336,8 +3341,11 @@ func (a *App) httpComponent() namedComponent {
 			return nil
 		},
 		stop: func(shutdownCtx context.Context) error {
-			if err := a.httpSrv.Shutdown(shutdownCtx); err != nil {
+			httpCtx, cancel := context.WithTimeout(shutdownCtx, 2*time.Second)
+			defer cancel()
+			if err := a.httpSrv.Shutdown(httpCtx); err != nil {
 				a.logger.Warn("http shutdown", "err", err)
+				_ = a.httpSrv.Close()
 			}
 			return waitGroup(shutdownCtx, &a.httpWG, "http server")
 		},
