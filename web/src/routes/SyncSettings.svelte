@@ -13,6 +13,7 @@
   let relayUrl = $state('');
   let authToken = $state('');
   let passphrase = $state('');
+  let passphraseConfirm = $state('');
   let deviceName = $state('');
   let deviceId = $state('');
   let hasToken = $state(false);
@@ -21,6 +22,10 @@
   let lastSyncAt = $state('');
   let lastError = $state('');
   let lastSummary = $state(null);
+
+  // The passphrase has to be typed twice: a typo can't be detected later,
+  // it just leaves this device unable to read the others' data.
+  let passphraseMismatch = $derived(passphrase !== passphraseConfirm);
 
   function applyConfig(d) {
     enabled = Boolean(d?.enabled);
@@ -51,6 +56,10 @@
 
   async function saveConfig() {
     if (saving) return;
+    if (passphraseMismatch) {
+      toasts.error('The two passphrase entries do not match');
+      return false;
+    }
     saving = true;
     try {
       const res = await fetch('/api/sync/config', {
@@ -70,6 +79,7 @@
       applyConfig(body);
       authToken = '';
       passphrase = '';
+      passphraseConfirm = '';
       toasts.success('Sync settings saved');
       return true;
     } catch (e) {
@@ -105,7 +115,7 @@
 
   async function syncNow() {
     if (syncing) return;
-    if (authToken.trim() !== '' || passphrase !== '') {
+    if (authToken.trim() !== '' || passphrase !== '' || passphraseConfirm !== '') {
       const ok = await saveConfig();
       if (!ok) return;
     }
@@ -158,23 +168,47 @@
       <label class="sync-field">
         <span class="sync-label">Vault Auth Token {hasToken ? '(saved — leave blank to keep)' : ''}</span>
         <input
-          type="password"
+          type="text"
           class="sync-input"
           placeholder={hasToken ? '••••••••••••••••' : 'Paste vault token'}
           bind:value={authToken}
           autocomplete="off"
+          autocapitalize="off"
+          autocorrect="off"
+          spellcheck="false"
         />
       </label>
 
       <label class="sync-field">
         <span class="sync-label">Shared Encryption Passphrase {hasPassphrase ? '(saved — leave blank to keep)' : ''}</span>
         <input
-          type="password"
+          type="text"
           class="sync-input"
           placeholder={hasPassphrase ? '••••••••••••••••' : 'Same passphrase on all your devices'}
           bind:value={passphrase}
           autocomplete="off"
+          autocapitalize="off"
+          autocorrect="off"
+          spellcheck="false"
         />
+      </label>
+
+      <label class="sync-field">
+        <span class="sync-label">Confirm Passphrase</span>
+        <input
+          type="text"
+          class="sync-input"
+          placeholder={hasPassphrase ? '••••••••••••••••' : 'Type the passphrase again'}
+          bind:value={passphraseConfirm}
+          autocomplete="off"
+          autocapitalize="off"
+          autocorrect="off"
+          spellcheck="false"
+          aria-invalid={passphraseConfirm !== '' && passphraseMismatch}
+        />
+        {#if passphraseConfirm !== '' && passphraseMismatch}
+          <span class="sync-err">Passphrases do not match</span>
+        {/if}
       </label>
 
       <label class="sync-field">
@@ -189,13 +223,13 @@
       </label>
 
       <div class="sync-actions">
-        <Button variant="primary" disabled={saving} onclick={saveConfig}>
+        <Button variant="primary" disabled={saving || passphraseMismatch} onclick={saveConfig}>
           {saving ? 'Saving…' : 'Save'}
         </Button>
         <Button variant="secondary" disabled={testing || (!relayUrl.trim() && !hasToken)} onclick={testConnection}>
           {testing ? 'Testing…' : 'Test Connection'}
         </Button>
-        <Button variant="secondary" disabled={syncing} onclick={syncNow}>
+        <Button variant="secondary" disabled={syncing || passphraseMismatch} onclick={syncNow}>
           {syncing ? 'Syncing…' : 'Sync Now'}
         </Button>
       </div>

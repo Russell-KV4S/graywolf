@@ -7,6 +7,17 @@
 # route the body references via [text](link) markdown; renderer only
 # accepts internal #/... routes.
 
+- version: "0.14.19"
+  date: "2026-11-28"
+  style: info
+  schema_version: 1
+  link: "#/preferences/sync"
+  title: "See what you type on the Sync page"
+  body: |
+    On the [Sync](#/preferences/sync) page, the vault token and passphrase now show as you type them.
+
+    There is a new Confirm Passphrase box. Type the passphrase twice; if the two do not match, you cannot save.
+
 - version: "0.14.18"
   date: "2026-11-28"
   style: info
