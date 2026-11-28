@@ -44,6 +44,14 @@
 
   const lastHeard = $derived(thread?.lastAt ? relativeLong(thread.lastAt) : '');
   const muted = $derived(!!thread?.muted);
+  // LOCAL-ONLY: links the DM peer callsign to its aprs.fi station page.
+  // Deliberately kept off feature/aprs-bulletin-board -- see
+  // local/aprs-fi-link branch history for why.
+  const aprsFiHref = $derived(
+    !isTactical && thread?.key
+      ? `https://aprs.fi/info/a/${encodeURIComponent(String(thread.key).toUpperCase())}`
+      : ''
+  );
 
   function handleMute(checked) {
     onMuteToggle?.(!checked);
@@ -62,7 +70,11 @@
     </span>
     <div class="title-block">
       <div class="title-line">
-        <span class="title">{thread?.key || ''}</span>
+        {#if aprsFiHref}
+          <a class="title" href={aprsFiHref} target="_blank" rel="noopener noreferrer">{thread?.key || ''}</a>
+        {:else}
+          <span class="title">{thread?.key || ''}</span>
+        {/if}
         {#if isTactical && thread?.alias}
           <span class="subtitle">{thread.alias}</span>
         {/if}
@@ -203,6 +215,13 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  a.title {
+    text-decoration: none;
+    cursor: pointer;
+  }
+  a.title:hover {
+    text-decoration: underline;
   }
   .subtitle {
     font-size: 12px;
