@@ -37,12 +37,14 @@ class WebAppInterfaceTest {
         token: String = "tok",
         requestBtPermission: (String) -> Unit = {},
         requestBackupSave: (Boolean, String, String) -> Unit = { _, _, _ -> },
+        requestUpdateInstall: (String, String, String) -> Unit = { _, _, _ -> },
     ) = WebAppInterface(
         tokenProvider = { token },
         webView = webView,
         adapter = adapter,
         requestBtPermission = requestBtPermission,
         requestBackupSave = requestBackupSave,
+        requestUpdateInstall = requestUpdateInstall,
     )
 
     // -----------------------------------------------------------------------
@@ -204,6 +206,25 @@ class WebAppInterfaceTest {
         iface(requestBackupSave = { hist, name, cb -> calls += Triple(hist, name, cb) })
             .saveBackup(false, "graywolf-backup.zip", "bad');alert(1)")
         assertEquals(emptyList<Triple<Boolean, String, String>>(), calls)
+    }
+
+    @Test
+    fun `installUpdate with valid callbackId trims inputs and delegates`() {
+        val calls = mutableListOf<Triple<String, String, String>>()
+        iface(requestUpdateInstall = { url, ver, cb -> calls += Triple(url, ver, cb) })
+            .installUpdate("  https://github.com/Russell-KV4S/graywolf/releases/download/v0.14.16/graywolf-0.14.16.apk ", " 0.14.16 ", "upd-1")
+        assertEquals(
+            listOf(Triple("https://github.com/Russell-KV4S/graywolf/releases/download/v0.14.16/graywolf-0.14.16.apk", "0.14.16", "upd-1")),
+            calls,
+        )
+    }
+
+    @Test
+    fun `installUpdate with malformed callbackId is rejected`() {
+        val calls = mutableListOf<Triple<String, String, String>>()
+        iface(requestUpdateInstall = { url, ver, cb -> calls += Triple(url, ver, cb) })
+            .installUpdate("https://github.com/Russell-KV4S/graywolf/releases/download/v0.14.16/graywolf-0.14.16.apk", "0.14.16", "bad');alert(1)")
+        assertEquals(emptyList<Triple<String, String, String>>(), calls)
     }
 
     // -----------------------------------------------------------------------

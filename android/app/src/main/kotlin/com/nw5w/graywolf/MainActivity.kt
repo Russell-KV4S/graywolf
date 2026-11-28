@@ -20,6 +20,7 @@ import android.provider.Settings
 import android.util.Log
 import android.view.ViewGroup
 import com.nw5w.graywolf.usb.UsbPttAdapter
+import com.nw5w.graywolf.update.ApkUpdater
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -34,6 +35,7 @@ import com.nw5w.graywolf.webview.WebAppInterface
 import com.nw5w.graywolf.webview.WebBridgeIds
 import org.json.JSONObject
 import java.io.IOException
+import java.lang.ref.WeakReference
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.concurrent.thread
@@ -73,6 +75,7 @@ class MainActivity : Activity() {
             finish()
             return
         }
+        activeInstance = WeakReference(this)
         webView = WebView(this).also {
             it.settings.javaScriptEnabled = true
             it.settings.domStorageEnabled = true
@@ -96,6 +99,7 @@ class MainActivity : Activity() {
                     webView = it,
                     requestBtPermission = ::requestBluetoothPermission,
                     requestBackupSave = ::requestBackupSave,
+                    requestUpdateInstall = ::requestUpdateInstall,
                     onMapFilterPrefsChanged = { rfOnly, directRxOnly ->
                         saveMapFilterPrefs(this, rfOnly, directRxOnly)
                     },
@@ -455,6 +459,31 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun requestUpdateInstall(downloadUrl: String, version: String, callbackId: String) {
+        if (!WebBridgeIds.CALLBACK_ID_RE.matches(callbackId)) {
+            Log.w(TAG, "rejected invalid update callbackId: $callbackId")
+            return
+        }
+        ApkUpdater.downloadAndInstall(
+            activity = this,
+            downloadUrl = downloadUrl,
+            version = version,
+            onProgress = { pct ->
+                webView.post {
+                    val script = "window.__updateProgress && window.__updateProgress('$callbackId', $pct)"
+                    webView.evaluateJavascript(script, null)
+                }
+            },
+            onResult = { ok, errMsg ->
+                val quotedErr = JSONObject.quote(errMsg)
+                webView.post {
+                    val script = "window.__updateResult && window.__updateResult('$callbackId', $ok, $quotedErr)"
+                    webView.evaluateJavascript(script, null)
+                }
+            },
+        )
+    }
+
     private fun startEverything() {
         // We're committing to running, so clear any prior deliberate-stop marker;
         // future USB attaches should launch normally.
@@ -606,6 +635,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        if (activeInstance?.get() === this) activeInstance = null
         pendingFileChooserCallback?.onReceiveValue(null)
         pendingFileChooserCallback = null
         // The USB-attach suppression path finish()es in onCreate before webView
@@ -688,6 +718,19 @@ class MainActivity : Activity() {
         private const val PREF_NOTIFY_NEW = "notify_station_new_enabled"
         private const val PREF_NOTIFY_THRESH = "notify_station_new_threshold_secs"
         private const val PREF_NOTIFY_WX = "notify_station_new_include_weather"
+
+        @Volatile
+        private var activeInstance: WeakReference<MainActivity>? = null
+
+        fun finishAndRemoveIfAlive() {
+            val act = activeInstance?.get() ?: return
+            if (act.isFinishing || act.isDestroyed) return
+            act.runOnUiThread {
+                if (!act.isFinishing && !act.isDestroyed) {
+                    act.finishAndRemoveTask()
+                }
+            }
+        }
 
         @Volatile
         var isForeground: Boolean = false

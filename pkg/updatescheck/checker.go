@@ -13,6 +13,9 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/url"
+	"runtime"
+	"strings"
 	"sync"
 	"time"
 
@@ -70,11 +73,13 @@ func releasePath() string {
 // Returned by Snapshot() and projected one-to-one into the /api/updates/status
 // response DTO in the webapi layer.
 type Status struct {
-	Status    string    // one of the Status* constants above
-	Current   string    // running version, stripped of -dirty / -beta.N suffixes
-	Latest    string    // tag_name from GitHub, stripped of a leading "v"
-	URL       string    // html_url from GitHub, unmodified
-	CheckedAt time.Time // time of most recent successful check; zero when none yet
+	Status      string    // one of the Status* constants above
+	Current     string    // running version, stripped of -dirty / -beta.N suffixes
+	Latest      string    // tag_name from GitHub, stripped of a leading "v"
+	URL         string    // html_url from GitHub, unmodified
+	AssetName   string    // matching release artifact filename when an update is available
+	DownloadURL string    // direct asset download URL when an update is available
+	CheckedAt   time.Time // time of most recent successful check; zero when none yet
 }
 
 // Store is the minimal configstore contract this package needs. Kept
@@ -103,12 +108,19 @@ type Checker struct {
 	status Status
 }
 
+type githubReleaseAsset struct {
+	Name               string `json:"name"`
+	BrowserDownloadURL string `json:"browser_download_url"`
+	Size               int64  `json:"size"`
+}
+
 // githubReleaseResponse is the slice of the /releases/latest payload
 // we care about. Every other field is defensively ignored so GitHub
 // API shape drift degrades to a no-op (risk #2 in the plan).
 type githubReleaseResponse struct {
-	TagName string `json:"tag_name"`
-	HTMLURL string `json:"html_url"`
+	TagName string               `json:"tag_name"`
+	HTMLURL string               `json:"html_url"`
+	Assets  []githubReleaseAsset `json:"assets"`
 }
 
 // NewChecker constructs a Checker. The version arg is stripped of any
@@ -181,6 +193,13 @@ func (c *Checker) Snapshot() Status {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	return c.status
+}
+
+// CheckNow triggers an immediate synchronous update evaluation and returns the
+// refreshed cached Status snapshot.
+func (c *Checker) CheckNow(ctx context.Context) Status {
+	c.evaluate(ctx)
+	return c.Snapshot()
 }
 
 // evaluate re-reads the toggle state, then either clears the cache to
@@ -266,19 +285,114 @@ func (c *Checker) check(ctx context.Context) {
 	}
 
 	newStatus := StatusCurrent
+	var assetName, downloadURL string
 	if releasenotes.Compare(latest, c.version) > 0 {
 		newStatus = StatusAvailable
+		assetName, downloadURL = selectReleaseAsset(body.Assets, runtime.GOOS, runtime.GOARCH)
 	}
 
 	c.mu.Lock()
 	c.status = Status{
-		Status:    newStatus,
-		Current:   c.version,
-		Latest:    latest,
-		URL:       body.HTMLURL,
-		CheckedAt: time.Now().UTC(),
+		Status:      newStatus,
+		Current:     c.version,
+		Latest:      latest,
+		URL:         body.HTMLURL,
+		AssetName:   assetName,
+		DownloadURL: downloadURL,
+		CheckedAt:   time.Now().UTC(),
 	}
 	c.mu.Unlock()
+}
+
+// IsAllowedDownloadURL restricts release asset downloads (and redirects) to
+// official GitHub release hosts for the configured repository.
+func IsAllowedDownloadURL(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil || !strings.EqualFold(u.Scheme, "https") {
+		return false
+	}
+	host := strings.ToLower(u.Hostname())
+	switch host {
+	case "github.com":
+		wantPrefix := "/" + strings.ToLower(githubOwner) + "/" + strings.ToLower(githubRepo) + "/releases/download/"
+		return strings.HasPrefix(strings.ToLower(u.Path), wantPrefix)
+	case "objects.githubusercontent.com", "release-assets.githubusercontent.com":
+		return true
+	default:
+		return false
+	}
+}
+
+func selectReleaseAsset(assets []githubReleaseAsset, goos, goarch string) (string, string) {
+	switch goos {
+	case "android":
+		for _, a := range assets {
+			lower := strings.ToLower(a.Name)
+			if strings.HasPrefix(lower, "graywolf-") && strings.HasSuffix(lower, ".apk") && !strings.Contains(lower, "wear") && a.BrowserDownloadURL != "" {
+				return a.Name, a.BrowserDownloadURL
+			}
+		}
+	case "windows":
+		archTokens := windowsArchTokens(goarch)
+		for _, ext := range []string{".exe", ".zip"} {
+			for _, a := range assets {
+				lower := strings.ToLower(a.Name)
+				if !strings.HasSuffix(lower, ext) || !strings.Contains(lower, "windows") || a.BrowserDownloadURL == "" {
+					continue
+				}
+				if containsAnyToken(lower, archTokens) {
+					return a.Name, a.BrowserDownloadURL
+				}
+			}
+		}
+	case "darwin", "linux":
+		archTokens := unixArchTokens(goarch)
+		osTokens := []string{goos}
+		if goos == "darwin" {
+			osTokens = []string{"macos", "darwin"}
+		}
+		for _, a := range assets {
+			lower := strings.ToLower(a.Name)
+			if !strings.HasSuffix(lower, ".tar.gz") || a.BrowserDownloadURL == "" {
+				continue
+			}
+			if containsAnyToken(lower, osTokens) && containsAnyToken(lower, archTokens) {
+				return a.Name, a.BrowserDownloadURL
+			}
+		}
+	}
+	return "", ""
+}
+
+func windowsArchTokens(goarch string) []string {
+	switch goarch {
+	case "amd64":
+		return []string{"x86_64", "amd64"}
+	case "arm64":
+		return []string{"arm64", "aarch64"}
+	default:
+		return []string{goarch}
+	}
+}
+
+func unixArchTokens(goarch string) []string {
+	switch goarch {
+	case "amd64":
+		return []string{"x86_64", "amd64"}
+	case "arm64":
+		return []string{"arm64", "aarch64"}
+	default:
+		return []string{goarch}
+	}
+}
+
+func containsAnyToken(s string, tokens []string) bool {
+	for _, tok := range tokens {
+		if tok != "" && strings.Contains(s, tok) {
+			return true
+		}
+	}
+	return false
 }
 
 // stripSuffix reduces a version like "0.10.11-dirty" or

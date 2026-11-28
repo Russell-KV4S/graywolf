@@ -7,6 +7,19 @@
 # route the body references via [text](link) markdown; renderer only
 # accepts internal #/... routes.
 
+- version: "0.14.16"
+  date: "2026-11-28"
+  style: info
+  schema_version: 1
+  link: "#/about"
+  title: "Android Auto, Wear OS companion, KISS RX counters, and in-app updates"
+  body: |
+    Android adds Android Auto navigation and tactical map views, a Wear OS watch companion app, native message and activity notifications, and battery optimizations for mobile and handheld use.
+
+    Fixes: dashboard RX and TX counters now show Bluetooth and serial KISS TNC packets even when an audio device is also attached to the channel; Android keeps the message compose box above the on-screen keyboard and cleanly shuts down the backend when you tap Stop or swipe the app away.
+
+    You can also check for updates manually and install new Android APKs or Windows installers directly from the [About page](#/about).
+
 - version: "0.14.15"
   date: "2026-10-02"
   style: info

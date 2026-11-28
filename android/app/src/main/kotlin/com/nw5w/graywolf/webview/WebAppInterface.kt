@@ -30,6 +30,7 @@ class WebAppInterface(
     private val adapter: UsbPttAdapter = UsbPttAdapter,
     private val requestBtPermission: (callbackId: String) -> Unit = {},
     private val requestBackupSave: (includeHistory: Boolean, filename: String, callbackId: String) -> Unit = { _, _, _ -> },
+    private val requestUpdateInstall: (downloadUrl: String, version: String, callbackId: String) -> Unit = { _, _, _ -> },
     private val onMapFilterPrefsChanged: (rfOnly: Boolean, directRxOnly: Boolean) -> Unit = { _, _ -> },
     private val onNotificationPrefsChanged: (
         messageEnabled: Boolean,
@@ -154,6 +155,21 @@ class WebAppInterface(
             .trim()
             .ifEmpty { "graywolf-backup.zip" }
         requestBackupSave(includeHistory, cleanName, callbackId)
+    }
+
+    /**
+     * Download the release APK from [downloadUrl] and launch Android's package
+     * installer. Reports download percentage via
+     * window.__updateProgress(callbackId, percent) and final status via
+     * window.__updateResult(callbackId, ok, error).
+     */
+    @JavascriptInterface
+    fun installUpdate(downloadUrl: String, version: String, callbackId: String) {
+        if (!WebBridgeIds.CALLBACK_ID_RE.matches(callbackId)) {
+            Log.w(TAG, "rejected invalid update callbackId: $callbackId")
+            return
+        }
+        requestUpdateInstall(downloadUrl.trim(), version.trim(), callbackId)
     }
 
     companion object {
