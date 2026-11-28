@@ -46,6 +46,7 @@ import (
 	"github.com/chrissnell/graywolf/pkg/pttdevice"
 	"github.com/chrissnell/graywolf/pkg/remoteactions"
 	"github.com/chrissnell/graywolf/pkg/stationcache"
+	gwsync "github.com/chrissnell/graywolf/pkg/sync"
 	"github.com/chrissnell/graywolf/pkg/txgovernor"
 	"github.com/chrissnell/graywolf/pkg/updatescheck"
 	"github.com/chrissnell/graywolf/pkg/webapi"
@@ -753,6 +754,7 @@ func (a *App) wireServicesInner(ctx context.Context) error {
 		a.ax25connComponent(),
 		a.backgroundStatsComponent(),
 		a.updatesCheckComponent(),
+		a.syncComponent(),
 		a.kissComponent(),
 		a.digipeaterComponent(),
 		a.gpsComponent(),
@@ -1597,6 +1599,12 @@ func (a *App) wireHTTP(ctx context.Context) error {
 		a.logger.Info("updatescheck: enabled on android (6h interval)")
 	}
 	apiSrv.SetUpdatesChecker(a.updatesChecker)
+	a.syncEngine = gwsync.NewEngine(
+		a.store,
+		a.stationCache,
+		a.logger.With("component", "sync"),
+	)
+	apiSrv.SetSyncEngine(a.syncEngine)
 
 	// /api/version is public (the UI reads it before login to pick
 	// which screens to show). It is mounted on the outer mux so it
@@ -2008,6 +2016,29 @@ func (a *App) updatesCheckComponent() namedComponent {
 				return nil
 			}
 			return waitGroup(shutdownCtx, &a.updatesWG, "updates check")
+		},
+	}
+}
+
+func (a *App) syncComponent() namedComponent {
+	return namedComponent{
+		name: "sync",
+		start: func(ctx context.Context) error {
+			if a.syncEngine == nil {
+				return nil
+			}
+			a.syncWG.Add(1)
+			go func() {
+				defer a.syncWG.Done()
+				_ = a.syncEngine.Run(ctx)
+			}()
+			return nil
+		},
+		stop: func(shutdownCtx context.Context) error {
+			if a.syncEngine == nil {
+				return nil
+			}
+			return waitGroup(shutdownCtx, &a.syncWG, "sync")
 		},
 	}
 }

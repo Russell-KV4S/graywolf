@@ -29,6 +29,7 @@ import (
 	"github.com/chrissnell/graywolf/pkg/packetlog"
 	"github.com/chrissnell/graywolf/pkg/remoteactions"
 	"github.com/chrissnell/graywolf/pkg/stationcache"
+	gwsync "github.com/chrissnell/graywolf/pkg/sync"
 	"github.com/chrissnell/graywolf/pkg/txgovernor"
 	"github.com/chrissnell/graywolf/pkg/updatescheck"
 	"github.com/chrissnell/graywolf/pkg/webapi"
@@ -142,6 +143,7 @@ type App struct {
 	// via SetUpdatesChecker so GET /api/updates/status can project its
 	// cached Snapshot.
 	updatesChecker *updatescheck.Checker
+	syncEngine     *gwsync.Engine
 
 	// Guards reloadIgate's no-op-skip. Owned by the single igateComponent
 	// reload goroutine, so no mutex is needed.
@@ -232,6 +234,7 @@ type App struct {
 	ax25connWG          sync.WaitGroup
 	statsWG             sync.WaitGroup
 	updatesWG           sync.WaitGroup
+	syncWG              sync.WaitGroup
 	kissWG              sync.WaitGroup
 	agwWG               sync.WaitGroup
 	agwReloadWG         sync.WaitGroup

@@ -7,6 +7,19 @@
 # route the body references via [text](link) markdown; renderer only
 # accepts internal #/... routes.
 
+- version: "0.14.17"
+  date: "2026-11-28"
+  style: info
+  schema_version: 1
+  link: "#/preferences/sync"
+  title: "End-to-end encrypted cross-device Sync and Android notification fix"
+  body: |
+    A new Sync page under Preferences lets you synchronize messages, bulletins, the last 24 hours of RX map history, and portable settings (favorites, exclusions, tactical callsigns, blocklist, units, and theme) across Windows, Android, and Linux devices while keeping your callsign SSID and radio hardware local.
+
+    All synced payloads are compressed and end-to-end encrypted on your device using your shared passphrase before leaving Graywolf.
+
+    Fixes: tapping the Android foreground notification now opens Graywolf, and its status text no longer shows the old placeholder label.
+
 - version: "0.14.16"
   date: "2026-11-28"
   style: info

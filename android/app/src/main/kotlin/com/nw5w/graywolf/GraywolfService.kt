@@ -308,6 +308,15 @@ class GraywolfService : Service() {
                 IntentFilter(UsbManager.ACTION_USB_DEVICE_DETACHED),
             )
         }
+        val openIntent = Intent(this, MainActivity::class.java).apply {
+            action = Intent.ACTION_MAIN
+            addCategory(Intent.CATEGORY_LAUNCHER)
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val openPending = PendingIntent.getActivity(
+            this, 1, openIntent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
         val stopIntent = Intent(this, GraywolfService::class.java).setAction(ACTION_STOP)
         val stopPending = PendingIntent.getService(
             this, 0, stopIntent,
@@ -317,6 +326,8 @@ class GraywolfService : Service() {
             .setContentTitle(getString(R.string.notification_title))
             .setContentText(getString(R.string.notification_text))
             .setSmallIcon(R.drawable.ic_notification)
+            .setContentIntent(openPending)
+            .setOngoing(true)
             .addAction(
                 Notification.Action.Builder(
                     Icon.createWithResource(this, android.R.drawable.ic_menu_close_clear_cancel),
