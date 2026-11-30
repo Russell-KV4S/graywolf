@@ -27,10 +27,10 @@ jobs:
           cache-dependency-path: go.sum
 
       - name: Fuzz ax25.Decode
-        run: go test -run=^$ -fuzz=FuzzDecode -fuzztime=60s ./pkg/ax25/
+        run: .github/scripts/fuzz.sh FuzzDecode pkg/ax25 60s
 
       - name: Fuzz aprs.ParseInfo
-        run: go test -run=^$ -fuzz=FuzzParseInfo -fuzztime=60s ./pkg/aprs/
+        run: .github/scripts/fuzz.sh FuzzParseInfo pkg/aprs 60s
 
       - name: Upload failing corpus (on failure)
         if: failure()
