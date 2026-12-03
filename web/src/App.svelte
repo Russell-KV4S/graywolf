@@ -14,6 +14,7 @@
   import { start as startStationNewTransport } from './lib/stationNewTransport.js';
   import { favoriteStationsStore } from './lib/favoriteStationsStore.svelte.js';
   import { excludedStationsStore } from './lib/excludedStationsStore.svelte.js';
+  import { aprsOtaStore } from './lib/stores/aprsOta.svelte.js';
   import { releaseNotes } from './lib/releaseNotesStore.svelte.js';
   import { unitsState } from './lib/settings/units-store.svelte.js';
   import { themeState } from './lib/settings/theme-store.svelte.js';
@@ -44,6 +45,7 @@
   import MessagesSettings from './routes/MessagesSettings.svelte';
   import NotificationsSettings from './routes/NotificationsSettings.svelte';
   import Messages from './routes/Messages.svelte';
+  import AprsOta from './routes/AprsOta.svelte';
   import Terminal from './routes/Terminal.svelte';
   import TerminalTranscripts from './routes/TerminalTranscripts.svelte';
   import Actions from './routes/Actions.svelte';
@@ -56,6 +58,7 @@
     '/messages': Messages,
     '/messages/*': Messages,
     '/bulletins': Bulletins,
+    '/aprs-ota': AprsOta,
     '/terminal': Terminal,
     '/terminal/transcripts': TerminalTranscripts,
     '/actions': Actions,
@@ -166,6 +169,7 @@
       // than waiting for stationNewTransport.js's first poll.
       favoriteStationsStore.load();
       excludedStationsStore.load();
+      aprsOtaStore.startPolling();
       // Watch for the server build changing underneath this tab (operator
       // upgraded graywolf) and surface a reload banner. Idempotent.
       serverVersion.start();

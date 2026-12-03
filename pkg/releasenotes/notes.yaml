@@ -7,6 +7,17 @@
 # route the body references via [text](link) markdown; renderer only
 # accepts internal #/... routes.
 
+- version: "0.14.22"
+  date: "2026-12-02"
+  style: info
+  schema_version: 1
+  link: "#/aprs-ota"
+  title: "APRS OTA (On The Air) support"
+  body: |
+    Added a dedicated [APRS OTA](#/aprs-ota) page for hosting and chasing ops on aprsota.org over APRS.
+
+    Works completely off-grid over RF and APRS-IS with automatic rate limiting, RF-only checks for HOST and QSL, confirming beacon triggers, and ADIF logbook export. You can also enter an optional aprsota.org API token in Settings to view rich live ops, upcoming plans, recent ops, and operator scoreboards.
+
 - version: "0.14.21"
   date: "2026-11-28"
   style: info

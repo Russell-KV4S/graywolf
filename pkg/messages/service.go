@@ -77,7 +77,8 @@ type ServiceConfig struct {
 	EventHub     *EventHub
 	// BulletinSink receives inbound BLN* packets detected by the
 	// Router. Optional: nil means bulletins are silently dropped.
-	BulletinSink BulletinSink
+	BulletinSink    BulletinSink
+	InboundObserver InboundObserver
 }
 
 // Service is the top-level messages component. It owns Router,
@@ -210,18 +211,19 @@ func NewService(cfg ServiceConfig) (*Service, error) {
 	}
 
 	router, err := NewRouter(RouterConfig{
-		Store:        cfg.Store,
-		TxSink:       cfg.TxSink,
-		IGateSender:  cfg.IGate,
-		OurCall:      cfg.OurCall,
-		LocalTxRing:  ring,
-		TacticalSet:  tactSet,
-		BlockedSet:   blockSet,
-		EventHub:     hub,
-		Logger:       logger.With("component", "messages-router"),
-		Clock:        clock,
-		Preflight:    pf,
-		BulletinSink: cfg.BulletinSink,
+		Store:           cfg.Store,
+		TxSink:          cfg.TxSink,
+		IGateSender:     cfg.IGate,
+		OurCall:         cfg.OurCall,
+		LocalTxRing:     ring,
+		TacticalSet:     tactSet,
+		BlockedSet:      blockSet,
+		EventHub:        hub,
+		Logger:          logger.With("component", "messages-router"),
+		Clock:           clock,
+		Preflight:       pf,
+		BulletinSink:    cfg.BulletinSink,
+		InboundObserver: cfg.InboundObserver,
 	})
 	if err != nil {
 		return nil, err

@@ -27,6 +27,7 @@ roles.
 - [`remote-actions.md`](remote-actions.md) -- outbound Actions: macro + remote-OTP credential CRUD; the Messages drawer that fires `@@<otp>#<action>` at remote stations.
 - [`bulletins.md`](bulletins.md) -- APRS bulletin board: slot taxonomy, ingest/upsert flow, outbound send topology (scheduler, APRS-IS dual-path), database migration notes, app wiring, frontend wiring.
 - [`notifications.md`](notifications.md) -- clickable new-message/new-bulletin/station-emergency popup notifications: unread-badge push-vs-poll fix, the toast/OS/both notification mode, the shared bulletins store, the `#/bulletins?focus=<id>` deep-link, and the Emergency-only station-alert threshold.
+- [`aprs-ota.md`](aprs-ota.md) -- APRS On The Air (`aprsota.org`): RF bot protocol, confirming beacons, logbook/ADIF export, and optional HTTP JSON API proxy.
 
 ## Maintenance
 
