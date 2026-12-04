@@ -9,6 +9,7 @@
   } from '../api/messages.js';
   import { toasts } from '../lib/stores.js';
   import PageHeader from '../components/PageHeader.svelte';
+  import AprsFiSettings from '../components/messages/AprsFiSettings.svelte';
 
   const fallbackPolicyOptions = [
     { value: 'is_fallback', label: 'Try RF first, fall back to APRS-IS' },
@@ -202,6 +203,8 @@
     seconds.
   </p>
 </Box>
+
+<AprsFiSettings />
 
 <Box title="Blocked call signs">
   <p class="messages-hint block-intro">

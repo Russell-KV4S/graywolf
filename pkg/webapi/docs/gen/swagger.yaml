@@ -1262,6 +1262,61 @@ definitions:
       listen_addr:
         type: string
     type: object
+  dto.AprsFiConfigRequest:
+    properties:
+      api_key:
+        description: empty keeps the saved key
+        type: string
+      clear_api_key:
+        description: removes the saved key
+        type: boolean
+      enabled:
+        type: boolean
+      extra_calls:
+        description: comma-separated call signs
+        type: string
+    type: object
+  dto.AprsFiConfigResponse:
+    properties:
+      enabled:
+        type: boolean
+      extra_calls:
+        type: string
+      has_api_key:
+        type: boolean
+      last_error:
+        type: string
+      last_fetch_at:
+        type: string
+    type: object
+  dto.AprsFiFetchRequest:
+    properties:
+      force:
+        description: operator pressed the button
+        type: boolean
+      peer:
+        description: empty fetches the inbox
+        type: string
+    type: object
+  dto.AprsFiFetchResponse:
+    properties:
+      imported:
+        type: integer
+      skipped:
+        description: throttled; nothing was requested
+        type: boolean
+    type: object
+  dto.AprsFiTestRequest:
+    properties:
+      api_key:
+        type: string
+    type: object
+  dto.AprsFiTestResponse:
+    properties:
+      found:
+        description: messages aprs.fi returned for our calls
+        type: integer
+    type: object
   dto.AprsOtaBeaconRequest:
     properties:
       beacon_id:
@@ -4529,6 +4584,128 @@ paths:
       summary: Update AGW config
       tags:
         - agw
+  /aprsfi/config:
+    get:
+      operationId: getAprsFiConfig
+      produces:
+        - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.AprsFiConfigResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+      security:
+        - CookieAuth: []
+      summary: Get aprs.fi backfill settings
+      tags:
+        - messages
+    put:
+      consumes:
+        - application/json
+      operationId: updateAprsFiConfig
+      parameters:
+        - description: Settings
+          in: body
+          name: body
+          required: true
+          schema:
+            $ref: '#/definitions/dto.AprsFiConfigRequest'
+      produces:
+        - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.AprsFiConfigResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+      security:
+        - CookieAuth: []
+      summary: Update aprs.fi backfill settings
+      tags:
+        - messages
+  /aprsfi/fetch:
+    post:
+      consumes:
+        - application/json
+      operationId: fetchAprsFi
+      parameters:
+        - description: What to fetch
+          in: body
+          name: body
+          required: true
+          schema:
+            $ref: '#/definitions/dto.AprsFiFetchRequest'
+      produces:
+        - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.AprsFiFetchResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "502":
+          description: Bad Gateway
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+      security:
+        - CookieAuth: []
+      summary: Backfill messages from aprs.fi
+      tags:
+        - messages
+  /aprsfi/test:
+    post:
+      consumes:
+        - application/json
+      operationId: testAprsFi
+      parameters:
+        - description: Key to test; empty uses the saved key
+          in: body
+          name: body
+          required: true
+          schema:
+            $ref: '#/definitions/dto.AprsFiTestRequest'
+      produces:
+        - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.AprsFiTestResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "502":
+          description: Bad Gateway
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+      security:
+        - CookieAuth: []
+      summary: Test an aprs.fi API key
+      tags:
+        - messages
   /aprsota/api/operators/{callsign}:
     get:
       operationId: getAprsOtaOperator
