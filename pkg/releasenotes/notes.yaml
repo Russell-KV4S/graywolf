@@ -7,6 +7,15 @@
 # route the body references via [text](link) markdown; renderer only
 # accepts internal #/... routes.
 
+- version: "0.14.25"
+  date: "2026-12-04"
+  style: info
+  schema_version: 1
+  link: "#/aprs-ota"
+  title: "Send your log to QRZ and eQSL"
+  body: |
+    APRS OTA can now send your log straight to QRZ and eQSL. Add your QRZ Logbook API key or your eQSL login on the [APRS OTA](#/aprs-ota) Settings tab, use Test to check it, then pick a band on the Logbook tab and click Send. QRZ uploads need an XML Logbook Data subscription or higher. Contacts are labeled with the band you pick, and eQSL contacts relayed over the internet are not yet marked as such. If you saved a default message, Chase and QSL now send it with one click, and you can edit both defaults in Settings. ADIF export now includes the band, so QRZ accepts the file.
+
 - version: "0.14.24"
   date: "2026-12-04"
   style: info
