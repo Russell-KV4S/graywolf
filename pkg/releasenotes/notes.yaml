@@ -7,6 +7,15 @@
 # route the body references via [text](link) markdown; renderer only
 # accepts internal #/... routes.
 
+- version: "0.14.23"
+  date: "2026-12-03"
+  style: info
+  schema_version: 1
+  link: "#/aprs-ota"
+  title: "APRS OTA fixes and device sync"
+  body: |
+    The Host and QSL windows now close after sending and no longer clear what you are typing. The Bot Console follows the newest message. OTA bot replies stay on the APRS OTA page instead of showing in Messages. Sending QSL again still transmits but logs one contact per op. APRS OTA now syncs between devices (not your API token) -- update all of your devices.
+
 - version: "0.14.22"
   date: "2026-12-02"
   style: info
