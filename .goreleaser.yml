@@ -23,6 +23,7 @@ builds:
       - -X github.com/chrissnell/graywolf/pkg/updatescheck.githubOwner={{ envOrDefault "GITHUB_REPOSITORY_OWNER" "chrissnell" }}
     goos:
       - linux
+      - darwin
       - windows
     goarch:
       - amd64
@@ -40,6 +41,8 @@ builds:
       - goos: windows
         goarch: arm64
       - goos: windows
+        goarch: arm
+      - goos: darwin
         goarch: arm
 
 archives:
