@@ -21,6 +21,7 @@
     MAX_APRS_TEXT,
     COMMAND_HELP,
     isRFOnlyCommand,
+    savedCommand,
     sortOps,
     formatMinutesLeft,
     formatOtaDistance,
@@ -31,6 +32,7 @@
 
   let snap = $state(null);
   let qsos = $state([]);
+  let pendingUploads = $state({});
   let loading = $state(true);
   let sending = $state(false);
   let refreshing = $state(false);
@@ -122,6 +124,7 @@
       }
       if (qResp && Array.isArray(qResp.qsos)) {
         qsos = qResp.qsos;
+        pendingUploads = qResp.pending_uploads || {};
       }
     } catch (e) {
       if (!silent) {
@@ -167,6 +170,14 @@
     actionMode = mode;
     actionTarget = target;
     actionOpen = true;
+  }
+
+  // Chase and QSL send the operator's saved default at once; without one they
+  // open the dialog.
+  function chaseOrQsl(mode, target) {
+    const command = savedCommand(mode, target);
+    if (!command) return openAction(mode, target);
+    return sendBotCommand(command, mode === 'QSL' ? 'rf_only' : '');
   }
 
   async function sendBotCommand(text, via = '') {
@@ -409,7 +420,7 @@
         {#each st.chasers as chaser}
           <div class="chaser-chip">
             <span class="chaser-call">{chaser}</span>
-            <Button size="sm" variant="primary" onclick={() => openAction('QSL', chaser)}>
+            <Button size="sm" variant="primary" disabled={sending} onclick={() => chaseOrQsl('QSL', chaser)}>
               QSL
             </Button>
           </div>
@@ -543,7 +554,8 @@
                   <Button
                     size="sm"
                     variant={op.worked ? 'secondary' : 'primary'}
-                    onclick={() => openAction('CHASE', op.station)}
+                    disabled={sending}
+                    onclick={() => chaseOrQsl('CHASE', op.station)}
                   >
                     {op.worked ? 'Chase Again' : 'Chase'}
                   </Button>
@@ -707,6 +719,9 @@
       {stats}
       {awards}
       hasToken={cfg.has_token}
+      config={cfg}
+      pending={pendingUploads}
+      onuploaded={() => loadAll(true)}
     />
   {:else}
     <OtaSettingsTab
@@ -731,7 +746,7 @@
   loading={detailLoading}
   error={detailError}
   detail={detailData}
-  onchase={(station) => openAction('CHASE', station)}
+  onchase={(station) => chaseOrQsl('CHASE', station)}
 />
 
 <style>

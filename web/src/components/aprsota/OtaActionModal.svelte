@@ -132,6 +132,13 @@
       {/if}
     </div>
 
+    {#if mode === 'CHASE' || mode === 'QSL'}
+      <p class="ota-note">
+        With a saved default, the {mode === 'CHASE' ? 'Chase' : 'QSL'} button sends it without opening
+        this window. Change or clear it on the Settings tab.
+      </p>
+    {/if}
+
     <div class="ota-preview-row">
       <code class="ota-preview-cmd">{commandPreview}</code>
       <span class="ota-count" class:over={over}>{len} / {MAX_APRS_TEXT}</span>

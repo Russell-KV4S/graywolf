@@ -35,3 +35,18 @@ func TestMigrateAprsOtaTables(t *testing.T) {
 		t.Fatalf("re-run migrateAprsOtaTables: %v", err)
 	}
 }
+
+func TestMigrateAprsOtaUploads(t *testing.T) {
+	s := newTestStore(t)
+	if err := migrateAprsOtaUploads(s.DB()); err != nil {
+		t.Fatalf("re-run migrateAprsOtaUploads: %v", err)
+	}
+	for _, col := range []string{"qrz_key", "eqsl_user", "eqsl_password"} {
+		if !s.DB().Migrator().HasColumn("aprs_ota_config", col) {
+			t.Errorf("column %s missing", col)
+		}
+	}
+	if !s.DB().Migrator().HasTable("aprs_ota_uploads") {
+		t.Error("table aprs_ota_uploads missing")
+	}
+}

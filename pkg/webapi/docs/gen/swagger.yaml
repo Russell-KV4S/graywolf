@@ -476,6 +476,12 @@ definitions:
         type: integer
       default_via:
         type: string
+      eqsl_user:
+        type: string
+      has_eqsl_password:
+        type: boolean
+      has_qrz_key:
+        type: boolean
       has_token:
         type: boolean
       ota_user_id:
@@ -505,6 +511,13 @@ definitions:
         type: string
       via:
         type: string
+    type: object
+  aprsota.LoginCheck:
+    properties:
+      message:
+        type: string
+      ok:
+        type: boolean
     type: object
   aprsota.Op:
     properties:
@@ -960,6 +973,35 @@ definitions:
       qsos:
         type: integer
     type: object
+  aprsota.UploadError:
+    properties:
+      reason:
+        type: string
+      station:
+        type: string
+      worked_at:
+        type: string
+    type: object
+  aprsota.UploadResult:
+    properties:
+      duplicates:
+        type: integer
+      errors:
+        items:
+          $ref: '#/definitions/aprsota.UploadError'
+        type: array
+      failed:
+        type: integer
+      remaining:
+        type: integer
+      sent:
+        type: integer
+      service:
+        type: string
+      stopped:
+        description: Stopped explains why the run ended early, when it did.
+        type: string
+    type: object
   aprsota.Water:
     properties:
       kind:
@@ -1346,12 +1388,35 @@ definitions:
     type: object
   dto.AprsOtaQSOsResponse:
     properties:
+      pending_uploads:
+        additionalProperties:
+          type: integer
+        description: PendingUploads counts, per logbook service, the QSOs not yet accepted.
+        type: object
       qsos:
         items:
           $ref: '#/definitions/aprsota.QSOEntry'
         type: array
       stats:
         $ref: '#/definitions/aprsota.Stats'
+    type: object
+  dto.AprsOtaUploadCredentialsRequest:
+    properties:
+      clear_eqsl:
+        type: boolean
+      clear_qrz:
+        type: boolean
+      eqsl_password:
+        type: string
+      eqsl_user:
+        type: string
+      qrz_key:
+        type: string
+    type: object
+  dto.AprsOtaUploadRequest:
+    properties:
+      band:
+        type: string
     type: object
   dto.AprsOtaValidateTokenRequest:
     properties:
@@ -5200,6 +5265,148 @@ paths:
       security:
         - CookieAuth: []
       summary: Get APRS OTA state
+      tags:
+        - aprs-ota
+  /aprsota/uploads/{service}:
+    post:
+      consumes:
+        - application/json
+      operationId: uploadAprsOtaLog
+      parameters:
+        - description: qrz or eqsl
+          in: path
+          name: service
+          required: true
+          type: string
+        - description: Upload options
+          in: body
+          name: body
+          required: true
+          schema:
+            $ref: '#/definitions/dto.AprsOtaUploadRequest'
+      produces:
+        - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/aprsota.UploadResult'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "412":
+          description: Precondition Failed
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+      security:
+        - CookieAuth: []
+      summary: Upload the APRS OTA logbook to QRZ or eQSL
+      tags:
+        - aprs-ota
+  /aprsota/uploads/{service}/test:
+    post:
+      consumes:
+        - application/json
+      operationId: testAprsOtaUploadLogin
+      parameters:
+        - description: qrz or eqsl
+          in: path
+          name: service
+          required: true
+          type: string
+        - description: Unsaved credentials; blank fields use the stored ones
+          in: body
+          name: body
+          required: true
+          schema:
+            $ref: '#/definitions/dto.AprsOtaUploadCredentialsRequest'
+      produces:
+        - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/aprsota.LoginCheck'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "412":
+          description: Precondition Failed
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+      security:
+        - CookieAuth: []
+      summary: Test APRS OTA logbook upload credentials
+      tags:
+        - aprs-ota
+  /aprsota/uploads/config:
+    put:
+      consumes:
+        - application/json
+      operationId: updateAprsOtaUploadCredentials
+      parameters:
+        - description: Credentials
+          in: body
+          name: body
+          required: true
+          schema:
+            $ref: '#/definitions/dto.AprsOtaUploadCredentialsRequest'
+      produces:
+        - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/aprsota.ConfigView'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+      security:
+        - CookieAuth: []
+      summary: Update APRS OTA logbook upload credentials
       tags:
         - aprs-ota
   /audio-devices:

@@ -24,6 +24,11 @@ type Config struct {
 	AutoBeacon bool      `gorm:"column:auto_beacon"`
 	BeaconID   uint32    `gorm:"column:beacon_id"`
 	UpdatedAt  time.Time `gorm:"column:updated_at"`
+
+	// Logbook upload credentials. Never returned to the UI or synced.
+	QRZKey       string `gorm:"column:qrz_key"`
+	EQSLUser     string `gorm:"column:eqsl_user"`
+	EQSLPassword string `gorm:"column:eqsl_password"`
 }
 
 func (Config) TableName() string { return "aprs_ota_config" }
@@ -162,6 +167,47 @@ func (s *Store) SaveConfig(ctx context.Context, cfg *Config) error {
 		"beacon_id":    cfg.BeaconID,
 		"updated_at":   time.Now().UTC(),
 	}).Error
+}
+
+// SaveUploadCredentials stores the logbook credentials in cfg and drops the
+// sent marks of every service in forget.
+func (s *Store) SaveUploadCredentials(ctx context.Context, cfg *Config, forget []string) error {
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		err := tx.Model(&Config{}).Where("id = 1").Updates(map[string]any{
+			"qrz_key":       cfg.QRZKey,
+			"eqsl_user":     cfg.EQSLUser,
+			"eqsl_password": cfg.EQSLPassword,
+			"updated_at":    time.Now().UTC(),
+		}).Error
+		if err != nil || len(forget) == 0 {
+			return err
+		}
+		return tx.Exec("DELETE FROM aprs_ota_uploads WHERE service IN ?", forget).Error
+	})
+}
+
+// UploadedQSOs returns the IDs of the QSOs service has accepted.
+func (s *Store) UploadedQSOs(ctx context.Context, service string) (map[int64]bool, error) {
+	var ids []int64
+	err := s.db.WithContext(ctx).
+		Raw("SELECT qso_id FROM aprs_ota_uploads WHERE service = ?", service).
+		Scan(&ids).Error
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[int64]bool, len(ids))
+	for _, id := range ids {
+		out[id] = true
+	}
+	return out, nil
+}
+
+// MarkUploaded records that service accepted the QSO.
+func (s *Store) MarkUploaded(ctx context.Context, qsoID int64, service string, at time.Time) error {
+	return s.db.WithContext(ctx).Exec(
+		"INSERT OR REPLACE INTO aprs_ota_uploads (qso_id, service, uploaded_at) VALUES (?, ?, ?)",
+		qsoID, service, at.UTC(),
+	).Error
 }
 
 // LoadState returns the persisted State and LastSeenAt timestamp.

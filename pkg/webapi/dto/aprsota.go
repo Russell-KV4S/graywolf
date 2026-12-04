@@ -23,6 +23,21 @@ type AprsOtaConfigRequest struct {
 	BeaconID   uint32 `json:"beacon_id,omitempty"`
 }
 
+// AprsOtaUploadCredentialsRequest changes the logbook upload credentials. Blank
+// fields keep the stored value.
+type AprsOtaUploadCredentialsRequest struct {
+	QRZKey       string `json:"qrz_key,omitempty"`
+	ClearQRZ     bool   `json:"clear_qrz,omitempty"`
+	EQSLUser     string `json:"eqsl_user,omitempty"`
+	EQSLPassword string `json:"eqsl_password,omitempty"`
+	ClearEQSL    bool   `json:"clear_eqsl,omitempty"`
+}
+
+// AprsOtaUploadRequest starts a logbook upload.
+type AprsOtaUploadRequest struct {
+	Band string `json:"band,omitempty"`
+}
+
 // AprsOtaValidateTokenRequest tests a candidate or stored aprsota.org API token.
 type AprsOtaValidateTokenRequest struct {
 	APIToken string `json:"api_token,omitempty"`
@@ -32,4 +47,6 @@ type AprsOtaValidateTokenRequest struct {
 type AprsOtaQSOsResponse struct {
 	QSOs  []aprsota.QSOEntry `json:"qsos"`
 	Stats aprsota.Stats      `json:"stats"`
+	// PendingUploads counts, per logbook service, the QSOs not yet accepted.
+	PendingUploads map[string]int `json:"pending_uploads"`
 }

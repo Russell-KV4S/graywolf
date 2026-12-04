@@ -44,6 +44,16 @@ export function saveMessage(mode, text, storage = globalThis.localStorage) {
   return body || null;
 }
 
+// The command a one-click Chase or QSL sends from the saved default, or null
+// when the dialog has to open: nothing saved, no station, or too long to send.
+export function savedCommand(mode, target, storage = globalThis.localStorage) {
+  const build = { CHASE: buildChaseCommand, QSL: buildQslCommand }[mode];
+  const text = build ? loadSavedMessage(mode, storage) : null;
+  if (!text || !String(target || '').trim()) return null;
+  const command = build(target, text);
+  return command.length > MAX_APRS_TEXT ? null : command;
+}
+
 export function baseCall(call) {
   return String(call || '').trim().toUpperCase().split('-')[0];
 }
@@ -146,4 +156,39 @@ export function adifFilename(callsign, date = new Date()) {
   const mm = String(date.getUTCMonth() + 1).padStart(2, '0');
   const dd = String(date.getUTCDate()).padStart(2, '0');
   return `${base}_APRSOTA_${yyyy}-${mm}-${dd}.adi`;
+}
+
+// ADIF band names offered for logbook export. QSOs do not record a band, so the
+// operator picks it; the choice is remembered on this device.
+export const ADIF_BANDS = [
+  '160m', '80m', '60m', '40m', '30m', '20m', '17m', '15m', '12m', '10m',
+  '6m', '4m', '2m', '1.25m', '70cm', '33cm', '23cm', '13cm',
+];
+
+const ADIF_BAND_KEY = 'graywolf.aprsota.adifBand';
+
+export function loadAdifBand(storage = globalThis.localStorage) {
+  try {
+    const band = storage?.getItem(ADIF_BAND_KEY);
+    return ADIF_BANDS.includes(band) ? band : '2m';
+  } catch {
+    return '2m';
+  }
+}
+
+export function saveAdifBand(band, storage = globalThis.localStorage) {
+  try {
+    storage?.setItem(ADIF_BAND_KEY, band);
+  } catch {
+    // Storage can be blocked; the choice then lasts until reload.
+  }
+}
+
+// One-line outcome of a logbook upload (aprsota.UploadResult).
+export function uploadSummary(result) {
+  const parts = [`${result?.sent || 0} sent`];
+  if (result?.duplicates) parts.push(`${result.duplicates} already there`);
+  if (result?.failed) parts.push(`${result.failed} rejected`);
+  if (result?.remaining) parts.push(`${result.remaining} still to send`);
+  return parts.join(', ');
 }

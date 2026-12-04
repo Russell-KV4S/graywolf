@@ -238,6 +238,8 @@ type migration struct {
 //	35 — aprs_ota_tables: create the APRS OTA (aprsota.org) feature tables
 //	    (aprs_ota_config, aprs_ota_state, aprs_ota_qsos, aprs_ota_awards,
 //	    aprs_ota_feed) via raw SQL.
+//	36 — aprs_ota_uploads: logbook upload credentials on aprs_ota_config and
+//	    the aprs_ota_uploads table.
 var schemaMigrations = []migration{
 	{version: 1, name: "beacon_compress_default", phase: postAutoMigrate, run: migrateBeaconCompressDefault},
 	{version: 2, name: "channel_device_fields", phase: preAutoMigrate, run: migrateChannelDeviceFields},
@@ -274,6 +276,7 @@ var schemaMigrations = []migration{
 	{version: 33, name: "channels_enabled", phase: postAutoMigrate, run: migrateChannelsEnabled},
 	{version: 34, name: "kiss_serial_tnc_default", phase: postAutoMigrate, run: migrateKissSerialTncDefault},
 	{version: 35, name: "aprs_ota_tables", phase: postAutoMigrate, run: migrateAprsOtaTables},
+	{version: 36, name: "aprs_ota_uploads", phase: postAutoMigrate, run: migrateAprsOtaUploads},
 }
 
 // runMigrations applies every pending migration in the given phase,

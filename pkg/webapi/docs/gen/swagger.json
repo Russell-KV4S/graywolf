@@ -1749,6 +1749,227 @@
                 }
             }
         },
+        "/aprsota/uploads/config": {
+            "put": {
+                "security": [
+                    {
+                        "CookieAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "aprs-ota"
+                ],
+                "summary": "Update APRS OTA logbook upload credentials",
+                "operationId": "updateAprsOtaUploadCredentials",
+                "parameters": [
+                    {
+                        "description": "Credentials",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.AprsOtaUploadCredentialsRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/aprsota.ConfigView"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/aprsota/uploads/{service}": {
+            "post": {
+                "security": [
+                    {
+                        "CookieAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "aprs-ota"
+                ],
+                "summary": "Upload the APRS OTA logbook to QRZ or eQSL",
+                "operationId": "uploadAprsOtaLog",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "qrz or eqsl",
+                        "name": "service",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Upload options",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.AprsOtaUploadRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/aprsota.UploadResult"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "412": {
+                        "description": "Precondition Failed",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/aprsota/uploads/{service}/test": {
+            "post": {
+                "security": [
+                    {
+                        "CookieAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "aprs-ota"
+                ],
+                "summary": "Test APRS OTA logbook upload credentials",
+                "operationId": "testAprsOtaUploadLogin",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "qrz or eqsl",
+                        "name": "service",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Unsaved credentials; blank fields use the stored ones",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.AprsOtaUploadCredentialsRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/aprsota.LoginCheck"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "412": {
+                        "description": "Precondition Failed",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/audio-devices": {
             "get": {
                 "security": [
@@ -10205,6 +10426,15 @@
                 "default_via": {
                     "type": "string"
                 },
+                "eqsl_user": {
+                    "type": "string"
+                },
+                "has_eqsl_password": {
+                    "type": "boolean"
+                },
+                "has_qrz_key": {
+                    "type": "boolean"
+                },
                 "has_token": {
                     "type": "boolean"
                 },
@@ -10248,6 +10478,17 @@
                 },
                 "via": {
                     "type": "string"
+                }
+            }
+        },
+        "aprsota.LoginCheck": {
+            "type": "object",
+            "properties": {
+                "message": {
+                    "type": "string"
+                },
+                "ok": {
+                    "type": "boolean"
                 }
             }
         },
@@ -10942,6 +11183,50 @@
                 }
             }
         },
+        "aprsota.UploadError": {
+            "type": "object",
+            "properties": {
+                "reason": {
+                    "type": "string"
+                },
+                "station": {
+                    "type": "string"
+                },
+                "worked_at": {
+                    "type": "string"
+                }
+            }
+        },
+        "aprsota.UploadResult": {
+            "type": "object",
+            "properties": {
+                "duplicates": {
+                    "type": "integer"
+                },
+                "errors": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/aprsota.UploadError"
+                    }
+                },
+                "failed": {
+                    "type": "integer"
+                },
+                "remaining": {
+                    "type": "integer"
+                },
+                "sent": {
+                    "type": "integer"
+                },
+                "service": {
+                    "type": "string"
+                },
+                "stopped": {
+                    "description": "Stopped explains why the run ended early, when it did.",
+                    "type": "string"
+                }
+            }
+        },
         "aprsota.Water": {
             "type": "object",
             "properties": {
@@ -11511,6 +11796,13 @@
         "dto.AprsOtaQSOsResponse": {
             "type": "object",
             "properties": {
+                "pending_uploads": {
+                    "description": "PendingUploads counts, per logbook service, the QSOs not yet accepted.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "integer"
+                    }
+                },
                 "qsos": {
                     "type": "array",
                     "items": {
@@ -11519,6 +11811,34 @@
                 },
                 "stats": {
                     "$ref": "#/definitions/aprsota.Stats"
+                }
+            }
+        },
+        "dto.AprsOtaUploadCredentialsRequest": {
+            "type": "object",
+            "properties": {
+                "clear_eqsl": {
+                    "type": "boolean"
+                },
+                "clear_qrz": {
+                    "type": "boolean"
+                },
+                "eqsl_password": {
+                    "type": "string"
+                },
+                "eqsl_user": {
+                    "type": "string"
+                },
+                "qrz_key": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.AprsOtaUploadRequest": {
+            "type": "object",
+            "properties": {
+                "band": {
+                    "type": "string"
                 }
             }
         },
