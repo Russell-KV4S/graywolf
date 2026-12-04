@@ -256,7 +256,7 @@
 
 <Box title="What Syncs">
   <ul class="sync-list">
-    <li><strong>Synced (E2E encrypted):</strong> DMs &amp; tactical threads (with ACK &amp; read state), bulletins, last 24h RX map stations/trails/weather, favorites, exclusions, tactical callsigns, blocklist, conversation routing prefs, units, theme, and messaging prefs.</li>
+    <li><strong>Synced (E2E encrypted):</strong> DMs &amp; tactical threads (with ACK &amp; read state), bulletins, last 24h RX map stations/trails/weather, favorites, exclusions, tactical callsigns, blocklist, conversation routing prefs, units, theme, messaging prefs, and APRS OTA (logbook, awards, bot console, current hosting/chasing session, transport and auto-beacon preferences; not the aprsota.org API token).</li>
     <li><strong>Kept per device:</strong> Station callsign/SSID, audio devices, KISS TNCs, PTT, GPS, beacons, iGate enablement, and direct-RF coverage heatmaps.</li>
   </ul>
 </Box>

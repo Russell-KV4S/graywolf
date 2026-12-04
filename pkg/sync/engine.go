@@ -17,6 +17,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/chrissnell/graywolf/pkg/aprsota"
 	"github.com/chrissnell/graywolf/pkg/configstore"
 	"github.com/chrissnell/graywolf/pkg/stationcache"
 )
@@ -32,7 +33,15 @@ const (
 	maxSyncPosPerStn      = 30
 )
 
+// AprsOtaSync is the part of *aprsota.Service the engine carries between
+// devices.
+type AprsOtaSync interface {
+	ExportSync(ctx context.Context) (*aprsota.SyncData, func(), error)
+	MergeSync(ctx context.Context, data *aprsota.SyncData) (int, error)
+}
+
 type Engine struct {
+	aprsOta      AprsOtaSync
 	store        *configstore.Store
 	stationCache *stationcache.PersistentCache
 	logger       *slog.Logger
@@ -57,6 +66,13 @@ func NewEngine(store *configstore.Store, cache *stationcache.PersistentCache, lo
 		client:       &http.Client{Timeout: defaultHTTPTimeout},
 		reloadCh:     make(chan struct{}, 1),
 	}
+}
+
+// SetAprsOta adds APRS OTA data to sync. Call before Run.
+func (e *Engine) SetAprsOta(s AprsOtaSync) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.aprsOta = s
 }
 
 func (e *Engine) IsSyncing() bool {
@@ -337,6 +353,12 @@ func (e *Engine) SyncNow(ctx context.Context) (SyncSummary, error) {
 					return summary, err
 				}
 				summary.MergedBulletins += n
+				if e.aprsOta != nil && bp.AprsOta != nil {
+					if _, err := e.aprsOta.MergeSync(ctx, bp.AprsOta); err != nil {
+						_ = e.store.UpdateSyncState(ctx, cursor, cfg.LastPushAt, cfg.LastSyncAt, settingsUpdatedAt, settingsHash, err.Error())
+						return summary, err
+					}
+				}
 			case kindRxHistory:
 				var rxp RxHistoryPayload
 				if err := json.Unmarshal(plain, &rxp); err != nil {
@@ -403,14 +425,25 @@ func (e *Engine) SyncNow(ctx context.Context) (SyncSummary, error) {
 		_ = e.store.UpdateSyncState(ctx, cursor, cfg.LastPushAt, cfg.LastSyncAt, settingsUpdatedAt, settingsHash, err.Error())
 		return summary, err
 	}
-	if len(blns) > 0 {
-		if seq, err := e.pushJSON(ctx, baseURL, cfg.AuthToken, cfg.DeviceID, kindBulletins, key, BulletinsPayload{Schema: 1, Bulletins: blns}); err != nil {
+	var otaData *aprsota.SyncData
+	otaSent := func() {}
+	if e.aprsOta != nil {
+		data, commit, err := e.aprsOta.ExportSync(ctx)
+		if err != nil {
+			_ = e.store.UpdateSyncState(ctx, cursor, cfg.LastPushAt, cfg.LastSyncAt, settingsUpdatedAt, settingsHash, err.Error())
+			return summary, err
+		}
+		otaData, otaSent = data, commit
+	}
+	if len(blns) > 0 || otaData != nil {
+		if seq, err := e.pushJSON(ctx, baseURL, cfg.AuthToken, cfg.DeviceID, kindBulletins, key, BulletinsPayload{Schema: 1, Bulletins: blns, AprsOta: otaData}); err != nil {
 			_ = e.store.UpdateSyncState(ctx, cursor, cfg.LastPushAt, cfg.LastSyncAt, settingsUpdatedAt, settingsHash, err.Error())
 			return summary, err
 		} else if seq > cursor {
 			cursor = seq
 		}
 		summary.PushedBulletins = len(blns)
+		otaSent()
 	}
 
 	rxStations := e.loadLocalRxDelta(cfg.LastPushAt)
