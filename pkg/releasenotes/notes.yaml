@@ -7,6 +7,15 @@
 # route the body references via [text](link) markdown; renderer only
 # accepts internal #/... routes.
 
+- version: "0.14.24"
+  date: "2026-12-04"
+  style: info
+  schema_version: 1
+  link: "#/preferences/messages"
+  title: "Backfill missed messages from aprs.fi"
+  body: |
+    Graywolf can now pull in messages you missed while it was off, and ones you sent from another radio or app, using your own aprs.fi API key. To turn it on, open [Messaging settings](#/preferences/messages), paste your API key, add any other SSIDs you use, and save. Imported messages are marked aprs.fi and are never acknowledged or transmitted. aprs.fi only returns the 10 latest messages per request, so long gaps may not be filled completely.
+
 - version: "0.14.23"
   date: "2026-12-03"
   style: info
