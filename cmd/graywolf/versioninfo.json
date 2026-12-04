@@ -3,13 +3,13 @@
     "FileVersion": {
       "Major": 0,
       "Minor": 14,
-      "Patch": 22,
+      "Patch": 23,
       "Build": 0
     },
     "ProductVersion": {
       "Major": 0,
       "Minor": 14,
-      "Patch": 22,
+      "Patch": 23,
       "Build": 0
     },
     "FileFlagsMask": "3f",
@@ -22,14 +22,14 @@
     "Comments": "",
     "CompanyName": "Chris Snell",
     "FileDescription": "Graywolf APRS Station",
-    "FileVersion": "0.14.22",
+    "FileVersion": "0.14.23",
     "InternalName": "graywolf",
     "LegalCopyright": "Copyright Chris Snell",
     "LegalTrademarks": "",
     "OriginalFilename": "graywolf.exe",
     "PrivateBuild": "",
     "ProductName": "Graywolf",
-    "ProductVersion": "0.14.22",
+    "ProductVersion": "0.14.23",
     "SpecialBuild": ""
   },
   "VarFileInfo": {

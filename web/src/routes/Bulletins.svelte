@@ -45,7 +45,7 @@
       const outRows = await listBulletins({ direction: 'out' });
       outbound = Array.isArray(outRows) ? outRows : [];
     } catch (e) {
-      toasts.add({ kind: 'error', message: 'Failed to load bulletins.' });
+      toasts.error('Failed to load bulletins.');
     } finally {
       loading = false;
     }
@@ -57,11 +57,11 @@
     try {
       await sendBulletin({ slot, text: text.trim(), interval_mins: isAnnouncement ? 0 : intervalMins });
       text = '';
-      toasts.add({ kind: 'success', message: `Bulletin ${slot} queued for transmission.` });
+      toasts.success(`Bulletin ${slot} queued for transmission.`);
       await loadOutboundOnly();
       tab = 'outbound';
     } catch (e) {
-      toasts.add({ kind: 'error', message: e?.message || 'Send failed.' });
+      toasts.error(e?.message || 'Send failed.');
     } finally {
       sending = false;
     }
@@ -75,7 +75,7 @@
       bulletinsStore.removeLocal(id);
       await loadOutboundOnly();
     } catch (e) {
-      toasts.add({ kind: 'error', message: 'Delete failed.' });
+      toasts.error('Delete failed.');
     }
   }
 

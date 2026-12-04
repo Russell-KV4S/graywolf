@@ -9,12 +9,42 @@ Graywolf integrates with [APRS On The Air](https://aprsota.org/) using both the 
    - `HOST` and `QSL` (including `@CALL QSL ...`) always force `messages.FallbackPolicyRFOnly` per aprsota.org rule #3.
    - Per-command sliding-window rate limits are enforced in `pkg/aprsota/limiter.go` before transmitting.
    - Inbound replies from `OTA` are observed via `messages.InboundObserver` in `pkg/messages/router.go` (`Router.classify` invokes `ObserveInboundMessage` on non-duplicate DMs), updating session state, logging chased/hosted QSOs, recording awards, and optionally auto-sending a confirming position beacon via `beacon.Scheduler.SendNow` (`HOST` prompts refuse `is_only` beacons).
+   - Hosted QSOs are logged when we send `QSL`, not on a bot confirmation (success is silent). Repeat sends still transmit but log only once per base callsign per op (`Service.logHostQSO`; without a known op start the window is `MaxOpMinutes`).
 
 2. **Optional HTTP JSON API (`/api/v1/*`)**
    - Configured in Settings with a Bearer token (`aprsota_...`) and an auto-generated opaque UUIDv4 `OTA-User` header (no PII).
    - `pkg/aprsota/httpapi.go` executes all `aprsota.org` requests server-side (aprsota.org sends no CORS headers; raw `api_token` is never returned to the browser).
    - Honors `ETag` / `If-None-Match` (`304`), `Cache-Control` `max-age`, `429 Retry-After`, and enforces a 60-second poll floor on `/api/v1/now`.
    - Live ops from `/api/v1/now` merge with RF `CQ!`/`INFO!` ops in `Service.Snapshot`.
+
+## OTA bot traffic stays out of Messages
+
+Bot DMs are still stored in the `messages` table (ack correlation and retries
+need them), but while the OTA service is wired `pkg/webapi` leaves the `dm:OTA`
+thread out of `GET /api/messages` (unless a `thread_key` or `peer` is given),
+`GET /api/messages/conversations` and `GET /api/messages/events`
+(`Server.ownedByAprsOta`). That covers the unread badge, popups and Android
+notifications. A new inbox-style message surface must apply the same filter.
+Commands typed into the Messages compose box to `OTA` transmit, but only the
+replies appear in the Bot Console.
+
+## Device sync
+
+`pkg/aprsota/sync.go` (`ExportSync` / `MergeSync`) feeds `pkg/sync.Engine`
+(`SetAprsOta`, wired in `pkg/app/wiring.go`). The batch travels as the
+`aprs_ota` field of the encrypted **bulletins** blob, so existing
+`graywolf-syncd` relays need no upgrade; a new blob kind would be rejected by
+them and fail the whole sync pass.
+
+- Logbook, awards and console rows are additive, deduplicated within 120 s.
+- Session (hosting, chasing, chasers, worked) and preferences (default
+  transport, auto-beacon) are last-writer-wins. `aprs_ota_state.updated_at`
+  only advances when the session really changes.
+- Never synced: API token, API base URL, OTA user id, confirming-beacon
+  choice, pending beacon prompt. Merging never transmits.
+- What was already sent is held in memory, so the first pass after a restart
+  repeats the history. A device on an older build skips the data and will not
+  re-read it until a peer restarts and sends it again.
 
 ## Database (migration 31)
 

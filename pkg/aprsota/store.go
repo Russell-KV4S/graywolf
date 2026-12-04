@@ -228,7 +228,7 @@ func (s *Store) SaveState(ctx context.Context, st *State, lastSeen *time.Time) e
 	if _, _, err := s.LoadState(ctx, time.Now().UTC()); err != nil {
 		return err
 	}
-	chasersB, _ := json.Marshal(st.Chasers)
+	chasersB, _ := json.Marshal(append([]string{}, st.Chasers...))
 	workedB, _ := json.Marshal(st.Worked)
 	opEndB, _ := json.Marshal(st.OpEnd)
 	opSinceB, _ := json.Marshal(st.OpSince)
@@ -250,7 +250,28 @@ func (s *Store) SaveState(ctx context.Context, st *State, lastSeen *time.Time) e
 	if lastSeen != nil {
 		updates["last_seen_at"] = *lastSeen
 	}
-	return s.db.WithContext(ctx).Model(&stateRow{}).Where("id = 1").Updates(updates).Error
+	// updated_at records when the session itself last changed (device sync
+	// compares it), so a save that changes nothing must not advance it.
+	var row stateRow
+	if err := s.db.WithContext(ctx).First(&row, 1).Error; err != nil {
+		return err
+	}
+	if row.Hosting == st.Hosting && sameTime(row.HostStartedAt, st.HostStartedAt) &&
+		sameTime(row.HostUntil, st.HostUntil) && row.HostDescription == st.HostDescription &&
+		row.Chasing == st.Chasing && sameTime(row.ChasingSince, st.ChasingSince) &&
+		row.AwaitingBeacon == st.AwaitingBeacon && row.ChasersJSON == string(chasersB) &&
+		row.WorkedJSON == string(workedB) && row.OpEndJSON == string(opEndB) &&
+		row.OpSinceJSON == string(opSinceB) {
+		updates["updated_at"] = row.UpdatedAt
+	}
+	return s.db.WithContext(ctx).Model(&stateRow{}).Where("id = 1").UpdateColumns(updates).Error
+}
+
+func sameTime(a, b *time.Time) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return a.Equal(*b)
 }
 
 // MarkRead updates last_seen_at to now.
@@ -258,7 +279,7 @@ func (s *Store) MarkRead(ctx context.Context, now time.Time) error {
 	if _, _, err := s.LoadState(ctx, now); err != nil {
 		return err
 	}
-	return s.db.WithContext(ctx).Model(&stateRow{}).Where("id = 1").Update("last_seen_at", now.UTC()).Error
+	return s.db.WithContext(ctx).Model(&stateRow{}).Where("id = 1").UpdateColumn("last_seen_at", now.UTC()).Error
 }
 
 // InsertQSO persists a QSO entry and returns its assigned ID.
@@ -311,9 +332,18 @@ func (s *Store) ListQSOs(ctx context.Context, limit int) ([]QSOEntry, error) {
 
 // LastChaseWorkedAt returns the most recent chase QSO timestamp for station, if any.
 func (s *Store) LastChaseWorkedAt(ctx context.Context, station string) (*time.Time, error) {
+	return s.lastWorkedAt(ctx, "chase", station)
+}
+
+// LastHostWorkedAt returns the most recent hosted QSO timestamp for station, if any.
+func (s *Store) LastHostWorkedAt(ctx context.Context, station string) (*time.Time, error) {
+	return s.lastWorkedAt(ctx, "host", station)
+}
+
+func (s *Store) lastWorkedAt(ctx context.Context, role, station string) (*time.Time, error) {
 	var row qsoRow
 	err := s.db.WithContext(ctx).
-		Where("role = ? AND base_call = ?", "chase", BaseCall(station)).
+		Where("role = ? AND base_call = ?", role, BaseCall(station)).
 		Order("worked_at DESC").
 		First(&row).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {

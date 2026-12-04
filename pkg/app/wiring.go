@@ -1649,6 +1649,9 @@ func (a *App) wireHTTP(ctx context.Context) error {
 		a.stationCache,
 		a.logger.With("component", "sync"),
 	)
+	if a.aprsOtaSvc != nil {
+		a.syncEngine.SetAprsOta(a.aprsOtaSvc)
+	}
 	apiSrv.SetSyncEngine(a.syncEngine)
 
 	// /api/version is public (the UI reads it before login to pick

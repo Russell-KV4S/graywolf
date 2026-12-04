@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/chrissnell/graywolf/pkg/aprs"
+	"github.com/chrissnell/graywolf/pkg/aprsota"
 	"github.com/chrissnell/graywolf/pkg/configstore"
 	"github.com/chrissnell/graywolf/pkg/stationcache"
 )
@@ -23,6 +24,9 @@ type MessagesPayload struct {
 type BulletinsPayload struct {
 	Schema    int                    `json:"schema"`
 	Bulletins []configstore.Bulletin `json:"bulletins"`
+	// AprsOta rides in the bulletins blob because deployed relays reject
+	// unknown X-Blob-Kind values; older clients ignore the field.
+	AprsOta *aprsota.SyncData `json:"aprs_ota,omitempty"`
 }
 
 type SyncedPosition struct {
