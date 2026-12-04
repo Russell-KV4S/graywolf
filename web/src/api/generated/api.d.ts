@@ -131,6 +131,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/aprsfi/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get aprs.fi backfill settings */
+        get: operations["getAprsFiConfig"];
+        /** Update aprs.fi backfill settings */
+        put: operations["updateAprsFiConfig"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/aprsfi/fetch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Backfill messages from aprs.fi */
+        post: operations["fetchAprsFi"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/aprsfi/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Test an aprs.fi API key */
+        post: operations["testAprsFi"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/aprsota/api/operators/{callsign}": {
         parameters: {
             query?: never;
@@ -3092,6 +3144,40 @@ export interface components {
             id?: number;
             listen_addr?: string;
         };
+        "dto.AprsFiConfigRequest": {
+            /** @description empty keeps the saved key */
+            api_key?: string;
+            /** @description removes the saved key */
+            clear_api_key?: boolean;
+            enabled?: boolean;
+            /** @description comma-separated call signs */
+            extra_calls?: string;
+        };
+        "dto.AprsFiConfigResponse": {
+            enabled?: boolean;
+            extra_calls?: string;
+            has_api_key?: boolean;
+            last_error?: string;
+            last_fetch_at?: string;
+        };
+        "dto.AprsFiFetchRequest": {
+            /** @description operator pressed the button */
+            force?: boolean;
+            /** @description empty fetches the inbox */
+            peer?: string;
+        };
+        "dto.AprsFiFetchResponse": {
+            imported?: number;
+            /** @description throttled; nothing was requested */
+            skipped?: boolean;
+        };
+        "dto.AprsFiTestRequest": {
+            api_key?: string;
+        };
+        "dto.AprsFiTestResponse": {
+            /** @description messages aprs.fi returned for our calls */
+            found?: number;
+        };
         "dto.AprsOtaBeaconRequest": {
             beacon_id?: number;
         };
@@ -5487,6 +5573,182 @@ export interface operations {
             };
             /** @description Internal Server Error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["webtypes.ErrorResponse"];
+                };
+            };
+        };
+    };
+    getAprsFiConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["dto.AprsFiConfigResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["webtypes.ErrorResponse"];
+                };
+            };
+        };
+    };
+    updateAprsFiConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Settings */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["dto.AprsFiConfigRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["dto.AprsFiConfigResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["webtypes.ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["webtypes.ErrorResponse"];
+                };
+            };
+        };
+    };
+    fetchAprsFi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description What to fetch */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["dto.AprsFiFetchRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["dto.AprsFiFetchResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["webtypes.ErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["webtypes.ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["webtypes.ErrorResponse"];
+                };
+            };
+        };
+    };
+    testAprsFi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Key to test; empty uses the saved key */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["dto.AprsFiTestRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["dto.AprsFiTestResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["webtypes.ErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["webtypes.ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

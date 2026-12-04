@@ -327,3 +327,25 @@ export function acceptTactical(req) {
 export function autocompleteStations(params) {
   return api.get(`/stations/autocomplete${qs(params)}`);
 }
+
+// --- aprs.fi backfill -----------------------------------------------
+
+export function getAprsFiConfig() {
+  return api.get('/aprsfi/config');
+}
+
+export function putAprsFiConfig(body) {
+  return api.put('/aprsfi/config', body);
+}
+
+export function testAprsFi(apiKey) {
+  return api.post('/aprsfi/test', { api_key: apiKey || '' });
+}
+
+/**
+ * Backfill the inbox (peer '') or one direct conversation. The server
+ * throttles, so calling this on every view is safe.
+ */
+export function fetchAprsFi(peer = '', force = false) {
+  return api.post('/aprsfi/fetch', { peer, force });
+}

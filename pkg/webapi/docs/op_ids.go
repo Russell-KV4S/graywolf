@@ -486,3 +486,11 @@ const (
 	OpGetAprsOtaOperatorScoreboard = "getAprsOtaOperatorScoreboard"
 	OpGetAprsOtaOpDetail           = "getAprsOtaOpDetail"
 )
+
+// aprs.fi message backfill — /api/aprsfi/*.
+const (
+	OpGetAprsFiConfig    = "getAprsFiConfig"
+	OpUpdateAprsFiConfig = "updateAprsFiConfig"
+	OpTestAprsFi         = "testAprsFi"
+	OpFetchAprsFi        = "fetchAprsFi"
+)

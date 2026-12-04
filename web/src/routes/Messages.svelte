@@ -28,7 +28,7 @@
   import CredentialsModal from '../components/messages/remote_actions/CredentialsModal.svelte';
   import EmptyStates from '../components/messages/EmptyStates.svelte';
   import { messages as store } from '../lib/messagesStore.svelte.js';
-  import { sendMessage } from '../api/messages.js';
+  import { sendMessage, getAprsFiConfig, fetchAprsFi } from '../api/messages.js';
   import { DEFAULT_MAX_MESSAGE_TEXT } from '../lib/settings/messages-preferences-store.svelte.js';
   import { refreshNow } from '../lib/messagesTransport.js';
   import { toasts } from '../lib/stores.js';
@@ -81,6 +81,51 @@
   onMount(() => {
     return () => store.setActiveThread(null);
   });
+
+  // ---------- aprs.fi backfill ----------
+  // Fetches happen only while the operator is looking at messages (the
+  // aprs.fi API terms rule out background polling). The server throttles.
+  let aprsFiEnabled = $state(false);
+  let aprsFiFetching = $state(false);
+
+  onMount(async () => {
+    const cfg = await getAprsFiConfig().catch(() => null);
+    aprsFiEnabled = !!cfg?.enabled;
+  });
+
+  async function backfill(peer, force = false) {
+    const res = await fetchAprsFi(peer, force);
+    if (res?.imported) refreshNow();
+    return res;
+  }
+
+  // Inbox on opening the route; each direct conversation as it is viewed.
+  // Automatic fetch errors stay quiet; MessagesSettings shows the last one.
+  $effect(() => {
+    if (aprsFiEnabled) backfill('').catch(() => {});
+  });
+  $effect(() => {
+    const id = store.activeThreadId;
+    if (aprsFiEnabled && id?.startsWith('dm:')) backfill(id.slice(3)).catch(() => {});
+  });
+
+  async function onAprsFiClick() {
+    if (aprsFiFetching) return;
+    aprsFiFetching = true;
+    try {
+      const id = store.activeThreadId;
+      const results = [await backfill('', true)];
+      if (id?.startsWith('dm:')) results.push(await backfill(id.slice(3), true));
+      const n = results.reduce((sum, r) => sum + (r?.imported || 0), 0);
+      if (n) toasts.success(`Added ${n} message${n === 1 ? '' : 's'} from aprs.fi`);
+      else if (results.every((r) => r?.skipped)) toasts.success('aprs.fi was just checked. Try again in a few seconds.');
+      else toasts.success('No new messages on aprs.fi');
+    } catch (err) {
+      toasts.error(err?.message || 'aprs.fi fetch failed');
+    } finally {
+      aprsFiFetching = false;
+    }
+  }
 
   // ---------- APRS-IS connectivity banner ----------
   // ANSRVR + internet-only peers reach us only via APRS-IS. If the iGate
@@ -563,6 +608,23 @@
           Manage OTP Secrets
         </button>
       </div>
+      {#if aprsFiEnabled}
+        <div class="aprsfi-bar">
+          <span>
+            Message history from <a href="https://aprs.fi/" target="_blank" rel="noopener noreferrer">aprs.fi</a>
+          </span>
+          <button
+            type="button"
+            class="route-toolbar-item"
+            onclick={onAprsFiClick}
+            disabled={aprsFiFetching}
+            data-testid="aprsfi-fetch"
+            title="Fetch missed messages from aprs.fi"
+          >
+            {aprsFiFetching ? 'Fetching…' : 'Fetch missed'}
+          </button>
+        </div>
+      {/if}
       {#if showIgateBanner}
         <div class="igate-banner" role="status" data-testid="igate-banner">
           <span class="banner-text">{igateBannerText}</span>
@@ -611,6 +673,19 @@
 <CredentialsModal bind:open={credsModalOpen} />
 
 <style>
+  .aprsfi-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 4px 12px;
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+  .aprsfi-bar a {
+    color: var(--color-primary, #4a9eff);
+    text-decoration: underline;
+  }
   .route-toolbar {
     display: flex;
     align-items: center;
