@@ -22,7 +22,29 @@ export const COMMAND_HELP = {
   DONE: 'End your op. Opens a form for an optional signoff.',
 };
 
-// Operator's saved default message per command dialog, kept in this browser.
+// Operator's saved default message per command dialog. CHASE and QSL are kept
+// in the server config so they sync between devices (SYNCED_MESSAGE_FIELDS);
+// the rest are kept in this browser.
+export const SYNCED_MESSAGE_FIELDS = { CHASE: 'chase_message', QSL: 'qsl_message' };
+
+// The saved CHASE or QSL default from the server config, or null.
+export function syncedMessage(mode, config) {
+  return config?.[SYNCED_MESSAGE_FIELDS[mode]] || null;
+}
+
+// CHASE and QSL defaults that an earlier version left in this browser, as an
+// update request, or null when there is nothing to move to the server. Once the
+// server holds a saved choice, even a blank one, it wins.
+export function browserMessagesToImport(config, storage = globalThis.localStorage) {
+  if (config?.messages_saved !== false) return null;
+  const request = {};
+  for (const [mode, field] of Object.entries(SYNCED_MESSAGE_FIELDS)) {
+    const text = loadSavedMessage(mode, storage);
+    if (text) request[field] = text;
+  }
+  return Object.keys(request).length ? request : null;
+}
+
 const SAVED_PREFIX = 'graywolf.aprsota.message.';
 
 // Returns the saved text, or null when nothing is saved for this command.
@@ -46,9 +68,9 @@ export function saveMessage(mode, text, storage = globalThis.localStorage) {
 
 // The command a one-click Chase or QSL sends from the saved default, or null
 // when the dialog has to open: nothing saved, no station, or too long to send.
-export function savedCommand(mode, target, storage = globalThis.localStorage) {
+export function savedCommand(mode, target, config) {
   const build = { CHASE: buildChaseCommand, QSL: buildQslCommand }[mode];
-  const text = build ? loadSavedMessage(mode, storage) : null;
+  const text = build ? syncedMessage(mode, config) : null;
   if (!text || !String(target || '').trim()) return null;
   const command = build(target, text);
   return command.length > MAX_APRS_TEXT ? null : command;

@@ -354,6 +354,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/aprsota/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update APRS OTA one-click messages */
+        put: operations["updateAprsOtaMessages"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/aprsota/qsos": {
         parameters: {
             query?: never;
@@ -2778,12 +2795,19 @@ export interface components {
             api_base_url?: string;
             auto_beacon?: boolean;
             beacon_id?: number;
+            chase_message?: string;
             default_via?: string;
             eqsl_user?: string;
             has_eqsl_password?: boolean;
             has_qrz_key?: boolean;
             has_token?: boolean;
+            /**
+             * @description MessagesSaved is false until the one-click messages are first saved or
+             *     received from another device.
+             */
+            messages_saved?: boolean;
             ota_user_id?: string;
+            qsl_message?: string;
         };
         "aprsota.Country": {
             code?: string;
@@ -3265,6 +3289,10 @@ export interface components {
             beacon_id?: number;
             clear_token?: boolean;
             default_via?: string;
+        };
+        "dto.AprsOtaMessagesRequest": {
+            chase_message?: string;
+            qsl_message?: string;
         };
         "dto.AprsOtaQSOsResponse": {
             /** @description PendingUploads counts, per logbook service, the QSOs not yet accepted. */
@@ -6457,6 +6485,49 @@ export interface operations {
             };
             /** @description Internal Server Error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["webtypes.ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["webtypes.ErrorResponse"];
+                };
+            };
+        };
+    };
+    updateAprsOtaMessages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Messages */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["dto.AprsOtaMessagesRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["aprsota.ConfigView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -26,6 +26,7 @@ type AprsOtaService interface {
 	UpdateConfig(ctx context.Context, req aprsota.UpdateConfigRequest) (aprsota.ConfigView, error)
 	PendingUploads(ctx context.Context) (map[string]int, error)
 	TestUploadLogin(ctx context.Context, service string, req aprsota.UploadCredentialsRequest, version string) (*aprsota.LoginCheck, error)
+	UpdateMessages(ctx context.Context, req aprsota.UpdateMessagesRequest) (aprsota.ConfigView, error)
 	UpdateUploadCredentials(ctx context.Context, req aprsota.UploadCredentialsRequest) (aprsota.ConfigView, error)
 	UploadLog(ctx context.Context, service, band, version string) (*aprsota.UploadResult, error)
 	ValidateToken(ctx context.Context, tokenOverride string) (*aprsota.ClientInfo, error)
@@ -67,6 +68,7 @@ func (s *Server) registerAprsOta(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/aprsota/qsos/adif", s.exportAprsOtaADIF)
 	mux.HandleFunc("GET /api/aprsota/config", s.getAprsOtaConfig)
 	mux.HandleFunc("PUT /api/aprsota/config", s.updateAprsOtaConfig)
+	mux.HandleFunc("PUT /api/aprsota/messages", s.updateAprsOtaMessages)
 	mux.HandleFunc("PUT /api/aprsota/uploads/config", s.updateAprsOtaUploadCredentials)
 	mux.HandleFunc("POST /api/aprsota/uploads/{service}", s.uploadAprsOtaLog)
 	mux.HandleFunc("POST /api/aprsota/uploads/{service}/test", s.testAprsOtaUploadLogin)
@@ -335,6 +337,40 @@ func (s *Server) updateAprsOtaConfig(w http.ResponseWriter, r *http.Request) {
 		DefaultVia: req.DefaultVia,
 		AutoBeacon: req.AutoBeacon,
 		BeaconID:   req.BeaconID,
+	})
+	if err != nil {
+		badRequest(w, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, cfg)
+}
+
+// updateAprsOtaMessages stores the one-click Chase and QSL messages.
+//
+// @Summary  Update APRS OTA one-click messages
+// @Tags     aprs-ota
+// @ID       updateAprsOtaMessages
+// @Accept   json
+// @Produce  json
+// @Param    body body dto.AprsOtaMessagesRequest true "Messages"
+// @Success  200 {object} aprsota.ConfigView
+// @Failure  400 {object} webtypes.ErrorResponse
+// @Failure  503 {object} webtypes.ErrorResponse
+// @Security CookieAuth
+// @Router   /aprsota/messages [put]
+func (s *Server) updateAprsOtaMessages(w http.ResponseWriter, r *http.Request) {
+	svc, ok := s.requireAprsOta(w)
+	if !ok {
+		return
+	}
+	req, err := decodeJSON[dto.AprsOtaMessagesRequest](r)
+	if err != nil {
+		badRequest(w, err.Error())
+		return
+	}
+	cfg, err := svc.UpdateMessages(r.Context(), aprsota.UpdateMessagesRequest{
+		ChaseMessage: req.ChaseMessage,
+		QSLMessage:   req.QSLMessage,
 	})
 	if err != nil {
 		badRequest(w, err.Error())

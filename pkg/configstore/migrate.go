@@ -277,6 +277,7 @@ var schemaMigrations = []migration{
 	{version: 34, name: "kiss_serial_tnc_default", phase: postAutoMigrate, run: migrateKissSerialTncDefault},
 	{version: 35, name: "aprs_ota_tables", phase: postAutoMigrate, run: migrateAprsOtaTables},
 	{version: 36, name: "aprs_ota_uploads", phase: postAutoMigrate, run: migrateAprsOtaUploads},
+	{version: 37, name: "aprs_ota_messages", phase: postAutoMigrate, run: migrateAprsOtaMessages},
 }
 
 // runMigrations applies every pending migration in the given phase,

@@ -36,6 +36,10 @@ export async function exportAprsOtaADIF(band = '') {
   return res.text();
 }
 
+export function updateAprsOtaMessages(req) {
+  return api.put('/aprsota/messages', req);
+}
+
 export function updateAprsOtaUploadCredentials(req) {
   return api.put('/aprsota/uploads/config', req);
 }

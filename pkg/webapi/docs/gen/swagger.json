@@ -1599,6 +1599,57 @@
                 }
             }
         },
+        "/aprsota/messages": {
+            "put": {
+                "security": [
+                    {
+                        "CookieAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "aprs-ota"
+                ],
+                "summary": "Update APRS OTA one-click messages",
+                "operationId": "updateAprsOtaMessages",
+                "parameters": [
+                    {
+                        "description": "Messages",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.AprsOtaMessagesRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/aprsota.ConfigView"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/aprsota/qsos": {
             "get": {
                 "security": [
@@ -10423,6 +10474,9 @@
                 "beacon_id": {
                     "type": "integer"
                 },
+                "chase_message": {
+                    "type": "string"
+                },
                 "default_via": {
                     "type": "string"
                 },
@@ -10438,7 +10492,14 @@
                 "has_token": {
                     "type": "boolean"
                 },
+                "messages_saved": {
+                    "description": "MessagesSaved is false until the one-click messages are first saved or\nreceived from another device.",
+                    "type": "boolean"
+                },
                 "ota_user_id": {
+                    "type": "string"
+                },
+                "qsl_message": {
                     "type": "string"
                 }
             }
@@ -11789,6 +11850,17 @@
                     "type": "boolean"
                 },
                 "default_via": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.AprsOtaMessagesRequest": {
+            "type": "object",
+            "properties": {
+                "chase_message": {
+                    "type": "string"
+                },
+                "qsl_message": {
                     "type": "string"
                 }
             }

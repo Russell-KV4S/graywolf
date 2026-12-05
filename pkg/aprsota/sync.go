@@ -29,6 +29,14 @@ type SyncPrefs struct {
 	AutoBeacon bool      `json:"auto_beacon"`
 }
 
+// SyncMessages are the one-click Chase and QSL messages. The newer UpdatedAt
+// wins.
+type SyncMessages struct {
+	UpdatedAt time.Time `json:"updated_at"`
+	Chase     string    `json:"chase"`
+	QSL       string    `json:"qsl"`
+}
+
 // SyncUpload says a logbook service has accepted a QSO. Service carries the
 // account fingerprint (see uploadScope), never the credentials. The QSO is
 // named by its content because row IDs differ between devices.
@@ -42,19 +50,21 @@ type SyncUpload struct {
 }
 
 // SyncData is one batch of APRS OTA changes. Logbook, award, console and
-// upload rows are additive; session and preferences are last-writer-wins.
+// upload rows are additive; session, preferences and messages are
+// last-writer-wins.
 type SyncData struct {
-	Session    *SyncSession `json:"session,omitempty"`
-	Prefs      *SyncPrefs   `json:"prefs,omitempty"`
-	LastSeenAt *time.Time   `json:"last_seen_at,omitempty"`
-	QSOs       []QSOEntry   `json:"qsos,omitempty"`
-	Awards     []AwardEntry `json:"awards,omitempty"`
-	Feed       []FeedEntry  `json:"feed,omitempty"`
-	Uploads    []SyncUpload `json:"uploads,omitempty"`
+	Session    *SyncSession  `json:"session,omitempty"`
+	Prefs      *SyncPrefs    `json:"prefs,omitempty"`
+	Messages   *SyncMessages `json:"messages,omitempty"`
+	LastSeenAt *time.Time    `json:"last_seen_at,omitempty"`
+	QSOs       []QSOEntry    `json:"qsos,omitempty"`
+	Awards     []AwardEntry  `json:"awards,omitempty"`
+	Feed       []FeedEntry   `json:"feed,omitempty"`
+	Uploads    []SyncUpload  `json:"uploads,omitempty"`
 }
 
 func (d *SyncData) empty() bool {
-	return d.Session == nil && d.Prefs == nil && d.LastSeenAt == nil &&
+	return d.Session == nil && d.Prefs == nil && d.Messages == nil && d.LastSeenAt == nil &&
 		len(d.QSOs) == 0 && len(d.Awards) == 0 && len(d.Feed) == 0 && len(d.Uploads) == 0
 }
 
@@ -101,6 +111,9 @@ func sessionSignature(st *State) string {
 }
 
 func prefsSignature(c *Config) string { return fmt.Sprintf("%s|%t", c.DefaultVia, c.AutoBeacon) }
+
+// messagesSignature is never empty, so it differs from "nothing sent yet".
+func messagesSignature(chase, qsl string) string { return fmt.Sprintf("%q|%q", chase, qsl) }
 
 var (
 	pristineSession = sessionSignature(NewState())
@@ -207,6 +220,11 @@ func (s *Service) ExportSync(ctx context.Context) (*SyncData, func(), error) {
 	if prefsSig != syncBaseline(s.syncPrefs, pristinePrefs) {
 		data.Prefs = &SyncPrefs{UpdatedAt: cfg.UpdatedAt, DefaultVia: cfg.DefaultVia, AutoBeacon: cfg.AutoBeacon}
 	}
+	// Messages never saved here stay out; saved-then-cleared ones still travel.
+	messagesSig := messagesSignature(cfg.ChaseMessage, cfg.QSLMessage)
+	if cfg.MessagesUpdatedAt != nil && messagesSig != s.syncMessages {
+		data.Messages = &SyncMessages{UpdatedAt: *cfg.MessagesUpdatedAt, Chase: cfg.ChaseMessage, QSL: cfg.QSLMessage}
+	}
 	if data.empty() {
 		return nil, func() {}, nil
 	}
@@ -222,6 +240,9 @@ func (s *Service) ExportSync(ctx context.Context) (*SyncData, func(), error) {
 		}
 		if data.Prefs != nil {
 			s.syncPrefs = prefsSig
+		}
+		if data.Messages != nil {
+			s.syncMessages = messagesSig
 		}
 	}
 	return data, commit, nil
@@ -401,6 +422,24 @@ func (s *Service) MergeSync(ctx context.Context, data *SyncData) (int, error) {
 		}
 	}
 
+	messagesSig := ""
+	if in := data.Messages; in != nil {
+		current, err := s.store.GetConfig(ctx)
+		if err != nil {
+			return changed, err
+		}
+		sig := messagesSignature(in.Chase, in.QSL)
+		at := current.MessagesUpdatedAt
+		if at == nil || (in.UpdatedAt.After(*at) && sig != messagesSignature(current.ChaseMessage, current.QSLMessage)) {
+			next := Config{ChaseMessage: in.Chase, QSLMessage: in.QSL}
+			if err := s.store.SaveMessages(ctx, &next, in.UpdatedAt); err != nil {
+				return changed, err
+			}
+			messagesSig = sig
+			changed++
+		}
+	}
+
 	s.syncMu.Lock()
 	defer s.syncMu.Unlock()
 	for _, k := range received {
@@ -411,6 +450,9 @@ func (s *Service) MergeSync(ctx context.Context, data *SyncData) (int, error) {
 	}
 	if prefsSig != "" {
 		s.syncPrefs = prefsSig
+	}
+	if messagesSig != "" {
+		s.syncMessages = messagesSig
 	}
 	return changed, nil
 }

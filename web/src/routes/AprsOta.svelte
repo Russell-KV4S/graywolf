@@ -17,12 +17,16 @@
     listAprsOtaPlans,
     listAprsOtaRecentOps,
     getAprsOtaOpDetail,
+    updateAprsOtaMessages,
   } from '../api/aprsota.js';
   import {
     MAX_APRS_TEXT,
     COMMAND_HELP,
     isRFOnlyCommand,
     savedCommand,
+    saveMessage,
+    browserMessagesToImport,
+    SYNCED_MESSAGE_FIELDS,
     sortOps,
     formatMinutesLeft,
     formatOtaDistance,
@@ -118,6 +122,7 @@
       ]);
       snap = s;
       aprsOtaStore.setFromSnapshot(s);
+      await importBrowserMessages();
       await markConsoleRead();
       if (!viaInitialized && s?.config?.default_via) {
         cmdVia = s.config.default_via;
@@ -162,6 +167,32 @@
     }
   }
 
+  // Moves Chase and QSL defaults saved in this browser by an earlier version to
+  // the server, once, so they sync.
+  async function importBrowserMessages() {
+    const request = browserMessagesToImport(snap?.config);
+    if (!request) return;
+    try {
+      const next = await updateAprsOtaMessages(request);
+      for (const mode of Object.keys(SYNCED_MESSAGE_FIELDS)) saveMessage(mode, '');
+      snap = { ...snap, config: next };
+    } catch {
+      // The browser copy stays; the next reload tries again.
+    }
+  }
+
+  // Returns true when the one-click messages were saved.
+  async function saveMessages(request) {
+    try {
+      const next = await updateAprsOtaMessages(request);
+      if (snap) snap = { ...snap, config: next };
+      return true;
+    } catch (e) {
+      toasts.error(e?.message || 'Failed to save default messages.');
+      return false;
+    }
+  }
+
   function openConsoleTab() {
     tab = 'console';
     return markConsoleRead();
@@ -176,7 +207,7 @@
   // Chase and QSL send the operator's saved default at once; without one they
   // open the dialog.
   function chaseOrQsl(mode, target) {
-    const command = savedCommand(mode, target);
+    const command = savedCommand(mode, target, cfg);
     if (!command) return openAction(mode, target);
     return sendBotCommand(command, mode === 'QSL' ? 'rf_only' : '');
   }
@@ -729,6 +760,7 @@
       ourCall={snap?.our_call || ''}
       config={cfg}
       onupdated={() => loadAll(true)}
+      onsavemessages={saveMessages}
     />
   {/if}
 </div>
@@ -739,6 +771,8 @@
   target={actionTarget}
   defaultVia={cfg.default_via}
   {sending}
+  config={cfg}
+  onsavemessages={saveMessages}
   onsubmit={handleModalSubmit}
 />
 

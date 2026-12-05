@@ -11,6 +11,8 @@
     buildBlastCommand,
     loadSavedMessage,
     saveMessage,
+    syncedMessage,
+    SYNCED_MESSAGE_FIELDS,
   } from '../../lib/aprsOtaHelpers.js';
 
   let {
@@ -19,6 +21,8 @@
     target = '',
     defaultVia = 'is_fallback',
     sending = false,
+    config,
+    onsavemessages,
     onsubmit,
   } = $props();
 
@@ -33,7 +37,7 @@
   $effect(() => {
     if (!open) return;
     untrack(() => {
-      saved = loadSavedMessage(mode);
+      saved = SYNCED_MESSAGE_FIELDS[mode] ? syncedMessage(mode, config) : loadSavedMessage(mode);
       text = saved ?? (mode === 'QSL' ? '73' : '');
       planWhen = '';
       via = defaultVia || 'is_fallback';
@@ -87,12 +91,22 @@
     return true;
   });
 
+  // CHASE and QSL go to the server so they sync; the rest stay in this browser.
+  async function storeDefault(body) {
+    const field = SYNCED_MESSAGE_FIELDS[mode];
+    if (!field) {
+      saved = saveMessage(mode, body);
+    } else if (await onsavemessages?.({ [field]: body.trim() })) {
+      saved = body.trim() || null;
+    }
+  }
+
   function saveDefault() {
-    saved = saveMessage(mode, text);
+    return storeDefault(text);
   }
 
   function clearDefault() {
-    saved = saveMessage(mode, '');
+    return storeDefault('');
   }
 
   function submit() {

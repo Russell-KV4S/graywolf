@@ -488,6 +488,7 @@ const (
 	OpUpdateAprsOtaUploadCredentials = "updateAprsOtaUploadCredentials"
 	OpTestAprsOtaUploadLogin         = "testAprsOtaUploadLogin"
 	OpUploadAprsOtaLog               = "uploadAprsOtaLog"
+	OpUpdateAprsOtaMessages          = "updateAprsOtaMessages"
 )
 
 // aprs.fi message backfill — /api/aprsfi/*.

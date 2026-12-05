@@ -474,6 +474,8 @@ definitions:
         type: boolean
       beacon_id:
         type: integer
+      chase_message:
+        type: string
       default_via:
         type: string
       eqsl_user:
@@ -484,7 +486,14 @@ definitions:
         type: boolean
       has_token:
         type: boolean
+      messages_saved:
+        description: |-
+          MessagesSaved is false until the one-click messages are first saved or
+          received from another device.
+        type: boolean
       ota_user_id:
+        type: string
+      qsl_message:
         type: string
     type: object
   aprsota.Country:
@@ -1384,6 +1393,13 @@ definitions:
       clear_token:
         type: boolean
       default_via:
+        type: string
+    type: object
+  dto.AprsOtaMessagesRequest:
+    properties:
+      chase_message:
+        type: string
+      qsl_message:
         type: string
     type: object
   dto.AprsOtaQSOsResponse:
@@ -5172,6 +5188,38 @@ paths:
       security:
         - CookieAuth: []
       summary: Update APRS OTA configuration
+      tags:
+        - aprs-ota
+  /aprsota/messages:
+    put:
+      consumes:
+        - application/json
+      operationId: updateAprsOtaMessages
+      parameters:
+        - description: Messages
+          in: body
+          name: body
+          required: true
+          schema:
+            $ref: '#/definitions/dto.AprsOtaMessagesRequest'
+      produces:
+        - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/aprsota.ConfigView'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+      security:
+        - CookieAuth: []
+      summary: Update APRS OTA one-click messages
       tags:
         - aprs-ota
   /aprsota/qsos:

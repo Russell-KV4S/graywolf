@@ -9,7 +9,7 @@
   } from '../../api/aprsota.js';
   import { api } from '../../lib/api.js';
   import { sendableBeacons } from '../../lib/messagesBeacon.js';
-  import { MAX_APRS_TEXT, loadSavedMessage, saveMessage } from '../../lib/aprsOtaHelpers.js';
+  import { MAX_APRS_TEXT } from '../../lib/aprsOtaHelpers.js';
   import { toasts } from '../../lib/stores.js';
 
   let {
@@ -23,6 +23,7 @@
       beacon_id: 0,
     },
     onupdated,
+    onsavemessages,
   } = $props();
 
   let tokenInput = $state('');
@@ -34,12 +35,20 @@
   let testing = $state(false);
   let testResult = $state('');
 
-  // Default messages live in this browser, not in the server config. The limits
-  // leave room for the command word and a 9-character callsign.
+  // Default messages are saved in the server config and sync between devices.
+  // The limits leave room for the command word and a 9-character callsign.
   const CHASE_MAX = MAX_APRS_TEXT - 'CHASE '.length - 10;
   const QSL_MAX = MAX_APRS_TEXT - 'QSL '.length - 10;
-  let chaseDefault = $state(loadSavedMessage('CHASE') ?? '');
-  let qslDefault = $state(loadSavedMessage('QSL') ?? '');
+  let chaseDefault = $state('');
+  let qslDefault = $state('');
+  let savingMessages = $state(false);
+
+  // Refill a box only when its saved value changes (loaded, or synced from
+  // another device), so the 10 s config reload does not overwrite typing.
+  const savedChase = $derived(config.chase_message || '');
+  const savedQsl = $derived(config.qsl_message || '');
+  $effect(() => { chaseDefault = savedChase; });
+  $effect(() => { qslDefault = savedQsl; });
 
   // Logbook upload credentials. The server stores them and never sends the key
   // or password back.
@@ -94,10 +103,16 @@
     else toasts.error(check?.message || 'The test failed.');
   }
 
-  function saveDefaults() {
-    chaseDefault = saveMessage('CHASE', chaseDefault) ?? '';
-    qslDefault = saveMessage('QSL', qslDefault) ?? '';
-    toasts.success('Default messages saved.');
+  async function saveDefaults() {
+    savingMessages = true;
+    const chase = chaseDefault.trim();
+    const qsl = qslDefault.trim();
+    if (await onsavemessages?.({ chase_message: chase, qsl_message: qsl })) {
+      chaseDefault = chase;
+      qslDefault = qsl;
+      toasts.success('Default messages saved.');
+    }
+    savingMessages = false;
   }
 
   $effect(() => {
@@ -217,7 +232,7 @@
       <h3>One-Click Messages</h3>
       <p class="muted">
         With a default saved, the <strong>Chase</strong> or <strong>QSL</strong> button transmits it
-        right away. Leave a box blank to open the message window instead. Saved in this browser only.
+        right away. Leave a box blank to open the message window instead. Shared with your other devices when sync is on.
       </p>
     </div>
 
@@ -232,7 +247,7 @@
     </label>
 
     <div class="row-actions">
-      <Button variant="primary" onclick={saveDefaults}>Save Messages</Button>
+      <Button variant="primary" onclick={saveDefaults} disabled={savingMessages}>Save Messages</Button>
     </div>
   </section>
 

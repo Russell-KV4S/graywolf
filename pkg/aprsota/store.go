@@ -29,6 +29,13 @@ type Config struct {
 	QRZKey       string `gorm:"column:qrz_key"`
 	EQSLUser     string `gorm:"column:eqsl_user"`
 	EQSLPassword string `gorm:"column:eqsl_password"`
+
+	// One-click messages, synced between devices. MessagesUpdatedAt is separate
+	// from UpdatedAt so that saving them does not make the preferences newer; it
+	// is nil until they are first saved.
+	ChaseMessage      string     `gorm:"column:chase_message"`
+	QSLMessage        string     `gorm:"column:qsl_message"`
+	MessagesUpdatedAt *time.Time `gorm:"column:messages_updated_at"`
 }
 
 func (Config) TableName() string { return "aprs_ota_config" }
@@ -176,6 +183,15 @@ func (s *Store) SaveUploadCredentials(ctx context.Context, cfg *Config) error {
 		"eqsl_user":     cfg.EQSLUser,
 		"eqsl_password": cfg.EQSLPassword,
 		"updated_at":    time.Now().UTC(),
+	}).Error
+}
+
+// SaveMessages stores the one-click messages in cfg as changed at at.
+func (s *Store) SaveMessages(ctx context.Context, cfg *Config, at time.Time) error {
+	return s.db.WithContext(ctx).Model(&Config{}).Where("id = 1").UpdateColumns(map[string]any{
+		"chase_message":       cfg.ChaseMessage,
+		"qsl_message":         cfg.QSLMessage,
+		"messages_updated_at": at.UTC(),
 	}).Error
 }
 

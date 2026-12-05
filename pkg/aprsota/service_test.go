@@ -70,7 +70,10 @@ func openTestOTADB(t *testing.T) *gorm.DB {
 			updated_at DATETIME NOT NULL,
 			qrz_key TEXT NOT NULL DEFAULT '',
 			eqsl_user TEXT NOT NULL DEFAULT '',
-			eqsl_password TEXT NOT NULL DEFAULT ''
+			eqsl_password TEXT NOT NULL DEFAULT '',
+			chase_message TEXT NOT NULL DEFAULT '',
+			qsl_message TEXT NOT NULL DEFAULT '',
+			messages_updated_at DATETIME
 		)`,
 		`CREATE TABLE aprs_ota_uploads (
 			qso_id INTEGER NOT NULL,

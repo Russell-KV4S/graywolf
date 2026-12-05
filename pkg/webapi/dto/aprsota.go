@@ -23,6 +23,13 @@ type AprsOtaConfigRequest struct {
 	BeaconID   uint32 `json:"beacon_id,omitempty"`
 }
 
+// AprsOtaMessagesRequest changes the one-click messages. An omitted field keeps
+// the stored value; a blank one removes it.
+type AprsOtaMessagesRequest struct {
+	ChaseMessage *string `json:"chase_message,omitempty"`
+	QSLMessage   *string `json:"qsl_message,omitempty"`
+}
+
 // AprsOtaUploadCredentialsRequest changes the logbook upload credentials. Blank
 // fields keep the stored value.
 type AprsOtaUploadCredentialsRequest struct {

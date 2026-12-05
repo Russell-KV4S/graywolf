@@ -95,3 +95,22 @@ func migrateAprsOtaUploads(tx *gorm.DB) error {
 		PRIMARY KEY (qso_id, service)
 	)`).Error
 }
+
+// migrateAprsOtaMessages adds the one-click Chase and QSL messages to
+// aprs_ota_config. messages_updated_at stays NULL until they are first saved.
+func migrateAprsOtaMessages(tx *gorm.DB) error {
+	cols := []struct{ name, def string }{
+		{"chase_message", "TEXT NOT NULL DEFAULT ''"},
+		{"qsl_message", "TEXT NOT NULL DEFAULT ''"},
+		{"messages_updated_at", "DATETIME"},
+	}
+	for _, col := range cols {
+		if tx.Migrator().HasColumn("aprs_ota_config", col.name) {
+			continue
+		}
+		if err := tx.Exec("ALTER TABLE aprs_ota_config ADD COLUMN " + col.name + " " + col.def).Error; err != nil {
+			return err
+		}
+	}
+	return nil
+}

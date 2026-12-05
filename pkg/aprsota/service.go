@@ -77,6 +77,19 @@ type ConfigView struct {
 	HasQRZKey       bool   `json:"has_qrz_key"`
 	EQSLUser        string `json:"eqsl_user"`
 	HasEQSLPassword bool   `json:"has_eqsl_password"`
+
+	ChaseMessage string `json:"chase_message"`
+	QSLMessage   string `json:"qsl_message"`
+	// MessagesSaved is false until the one-click messages are first saved or
+	// received from another device.
+	MessagesSaved bool `json:"messages_saved"`
+}
+
+// UpdateMessagesRequest changes the one-click messages. A nil field keeps the
+// stored value; a blank one removes it.
+type UpdateMessagesRequest struct {
+	ChaseMessage *string `json:"chase_message"`
+	QSLMessage   *string `json:"qsl_message"`
 }
 
 // UpdateConfigRequest updates APRS OTA configuration.
@@ -159,10 +172,11 @@ type Service struct {
 	qsoMu sync.Mutex
 
 	// Device sync bookkeeping (sync.go).
-	syncMu      sync.Mutex
-	syncSent    map[string]bool
-	syncSession string
-	syncPrefs   string
+	syncMu       sync.Mutex
+	syncSent     map[string]bool
+	syncSession  string
+	syncPrefs    string
+	syncMessages string
 }
 
 // NewService constructs an APRS OTA Service.
@@ -861,6 +875,40 @@ func (s *Service) UpdateConfig(ctx context.Context, req UpdateConfigRequest) (Co
 	return configViewFromModel(cfg), nil
 }
 
+// UpdateMessages persists the one-click Chase and QSL messages.
+func (s *Service) UpdateMessages(ctx context.Context, req UpdateMessagesRequest) (ConfigView, error) {
+	cfg, err := s.store.GetConfig(ctx)
+	if err != nil {
+		return ConfigView{}, err
+	}
+	set := func(dst *string, src *string) error {
+		if src == nil {
+			return nil
+		}
+		text := strings.TrimSpace(*src)
+		if len(text) > maxSavedMessage {
+			return fmt.Errorf("message is longer than %d characters", maxSavedMessage)
+		}
+		*dst = text
+		return nil
+	}
+	if err := set(&cfg.ChaseMessage, req.ChaseMessage); err != nil {
+		return ConfigView{}, err
+	}
+	if err := set(&cfg.QSLMessage, req.QSLMessage); err != nil {
+		return ConfigView{}, err
+	}
+	now := s.nowFn().UTC()
+	if err := s.store.SaveMessages(ctx, cfg, now); err != nil {
+		return ConfigView{}, err
+	}
+	cfg.MessagesUpdatedAt = &now
+	return configViewFromModel(cfg), nil
+}
+
+// maxSavedMessage is the APRS message text limit.
+const maxSavedMessage = 67
+
 // ValidateToken verifies a supplied or stored API token against GET /api/v1/client.
 func (s *Service) ValidateToken(ctx context.Context, tokenOverride string) (*ClientInfo, error) {
 	cfg, err := s.store.GetConfig(ctx)
@@ -1006,5 +1054,9 @@ func configViewFromModel(c *Config) ConfigView {
 		HasQRZKey:       c.QRZKey != "",
 		EQSLUser:        c.EQSLUser,
 		HasEQSLPassword: c.EQSLPassword != "",
+
+		ChaseMessage:  c.ChaseMessage,
+		QSLMessage:    c.QSLMessage,
+		MessagesSaved: c.MessagesUpdatedAt != nil,
 	}
 }

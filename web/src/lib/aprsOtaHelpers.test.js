@@ -15,6 +15,7 @@ import {
   loadSavedMessage,
   saveMessage,
   savedCommand,
+  browserMessagesToImport,
   uploadSummary,
 } from './aprsOtaHelpers.js';
 
@@ -70,21 +71,23 @@ it('saved default messages are kept per command and cleared by blank text', () =
 });
 
 it('one-click Chase and QSL send only a saved default that fits', () => {
-  const data = new Map();
-  const storage = {
-    getItem: (k) => (data.has(k) ? data.get(k) : null),
-    setItem: (k, v) => data.set(k, v),
-    removeItem: (k) => data.delete(k),
-  };
-  assert.equal(savedCommand('CHASE', 'DL7PJ-9', storage), null);
-  saveMessage('CHASE', '599 EM63', storage);
-  assert.equal(savedCommand('CHASE', 'dl7pj-9', storage), 'CHASE DL7PJ-9 599 EM63');
-  assert.equal(savedCommand('QSL', 'DL7PJ-9', storage), null);
-  assert.equal(savedCommand('CHASE', '', storage), null);
-  saveMessage('CHASE', 'x'.repeat(60), storage);
-  assert.equal(savedCommand('CHASE', 'DL7PJ-9', storage), null);
-  saveMessage('HOST', 'POTA', storage);
-  assert.equal(savedCommand('HOST', 'DL7PJ-9', storage), null);
+  assert.equal(savedCommand('CHASE', 'DL7PJ-9', {}), null);
+  assert.equal(savedCommand('CHASE', 'DL7PJ-9', undefined), null);
+  const config = { chase_message: '599 EM63', qsl_message: '' };
+  assert.equal(savedCommand('CHASE', 'dl7pj-9', config), 'CHASE DL7PJ-9 599 EM63');
+  assert.equal(savedCommand('QSL', 'DL7PJ-9', config), null);
+  assert.equal(savedCommand('CHASE', '', config), null);
+  assert.equal(savedCommand('CHASE', 'DL7PJ-9', { chase_message: 'x'.repeat(60) }), null);
+  assert.equal(savedCommand('HOST', 'DL7PJ-9', config), null);
+});
+
+it('browser-held Chase and QSL defaults move to the server only once', () => {
+  const data = new Map([['graywolf.aprsota.message.QSL', '73 thanks']]);
+  const storage = { getItem: (k) => data.get(k) ?? null };
+  assert.deepEqual(browserMessagesToImport({ messages_saved: false }, storage), { qsl_message: '73 thanks' });
+  assert.equal(browserMessagesToImport({ messages_saved: true }, storage), null);
+  assert.equal(browserMessagesToImport(undefined, storage), null);
+  assert.equal(browserMessagesToImport({ messages_saved: false }, { getItem: () => null }), null);
 });
 
 describe('ADIF export band', () => {
