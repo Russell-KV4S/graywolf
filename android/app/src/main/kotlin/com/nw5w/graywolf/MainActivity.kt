@@ -3,6 +3,7 @@ package com.nw5w.graywolf
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -31,6 +32,7 @@ import android.widget.FrameLayout
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import com.nw5w.graywolf.webview.ExternalLinks
 import com.nw5w.graywolf.webview.WebAppInterface
 import com.nw5w.graywolf.webview.WebBridgeIds
 import org.json.JSONObject
@@ -155,6 +157,16 @@ class MainActivity : Activity() {
                 }
             }
             it.webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean {
+                    if (!ExternalLinks.isExternal(req.url.toString())) return false
+                    try {
+                        startActivity(Intent(Intent.ACTION_VIEW, req.url))
+                    } catch (t: ActivityNotFoundException) {
+                        Log.w(TAG, "no app can open ${req.url}: $t")
+                    }
+                    // Never replace the app's own page, even if nothing opened.
+                    return true
+                }
                 override fun onReceivedError(view: WebView, req: WebResourceRequest, err: WebResourceError) {
                     Log.w(TAG, "webview error code=${err.errorCode} desc=${err.description}")
                     if (!didReloadOnError && req.isForMainFrame) {

@@ -51,13 +51,22 @@ QSOs store no band. The Logbook tab picks one for the whole export
   `ImportADIF.cfm` with `EQSL_USER`/`EQSL_PSWD` in the ADIF header
   (spec: <https://www.eqsl.cc/qslcard/ImportADIF.txt>).
 - Accepted and duplicate records are marked in `aprs_ota_uploads`; rejected
-  ones are retried on the next run. A new QRZ key or eQSL user clears that
-  service's marks.
+  ones are retried on the next run. Its `service` column holds `uploadScope`:
+  the service plus a fingerprint of the QRZ key or eQSL user, so another
+  account starts with nothing sent. Plain `qrz`/`eqsl` rows from older builds
+  are adopted by the stored account (`adoptUploadMarks`).
 - Login or service errors stop the run, as do 5 rejections in a row.
 - Credentials sit in `aprs_ota_config`, are never returned to the browser or
   synced, and the upload client refuses redirects.
 - Neither parser has been checked against a live reply from the services;
   QRZ's follows open-source clients.
+
+## Links in the Bot Console
+
+`web/src/components/LinkedText.svelte` (rules in `web/src/lib/linkify.js`)
+links `http(s)` addresses and bare domains with common endings. The Android
+shell sends any non-local link to the browser
+(`webview/ExternalLinks.kt`, `MainActivity.shouldOverrideUrlLoading`).
 
 ## Device sync
 
@@ -68,6 +77,8 @@ QSOs store no band. The Logbook tab picks one for the whole export
 them and fail the whole sync pass.
 
 - Logbook, awards and console rows are additive, deduplicated within 120 s.
+- Sent marks sync too (`uploads`), naming the QSO by content. A device shows
+  them only while it holds the same QRZ key or eQSL user.
 - Session (hosting, chasing, chasers, worked) and preferences (default
   transport, auto-beacon) are last-writer-wins. `aprs_ota_state.updated_at`
   only advances when the session really changes.

@@ -169,24 +169,38 @@ func (s *Store) SaveConfig(ctx context.Context, cfg *Config) error {
 	}).Error
 }
 
-// SaveUploadCredentials stores the logbook credentials in cfg and drops the
-// sent marks of every service in forget.
-func (s *Store) SaveUploadCredentials(ctx context.Context, cfg *Config, forget []string) error {
-	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		err := tx.Model(&Config{}).Where("id = 1").Updates(map[string]any{
-			"qrz_key":       cfg.QRZKey,
-			"eqsl_user":     cfg.EQSLUser,
-			"eqsl_password": cfg.EQSLPassword,
-			"updated_at":    time.Now().UTC(),
-		}).Error
-		if err != nil || len(forget) == 0 {
-			return err
-		}
-		return tx.Exec("DELETE FROM aprs_ota_uploads WHERE service IN ?", forget).Error
-	})
+// SaveUploadCredentials stores the logbook credentials in cfg.
+func (s *Store) SaveUploadCredentials(ctx context.Context, cfg *Config) error {
+	return s.db.WithContext(ctx).Model(&Config{}).Where("id = 1").Updates(map[string]any{
+		"qrz_key":       cfg.QRZKey,
+		"eqsl_user":     cfg.EQSLUser,
+		"eqsl_password": cfg.EQSLPassword,
+		"updated_at":    time.Now().UTC(),
+	}).Error
 }
 
-// UploadedQSOs returns the IDs of the QSOs service has accepted.
+type uploadRow struct {
+	QSOID      int64     `gorm:"column:qso_id"`
+	Service    string    `gorm:"column:service"`
+	UploadedAt time.Time `gorm:"column:uploaded_at"`
+}
+
+// listUploads returns every sent mark.
+func (s *Store) listUploads(ctx context.Context) ([]uploadRow, error) {
+	var rows []uploadRow
+	err := s.db.WithContext(ctx).
+		Raw("SELECT qso_id, service, uploaded_at FROM aprs_ota_uploads ORDER BY qso_id, service").
+		Scan(&rows).Error
+	return rows, err
+}
+
+// renameUploads moves the sent marks filed under from to to.
+func (s *Store) renameUploads(ctx context.Context, from, to string) error {
+	return s.db.WithContext(ctx).
+		Exec("UPDATE OR REPLACE aprs_ota_uploads SET service = ? WHERE service = ?", to, from).Error
+}
+
+// UploadedQSOs returns the IDs of the QSOs marked as accepted under service.
 func (s *Store) UploadedQSOs(ctx context.Context, service string) (map[int64]bool, error) {
 	var ids []int64
 	err := s.db.WithContext(ctx).

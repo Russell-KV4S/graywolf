@@ -29,8 +29,20 @@ type SyncPrefs struct {
 	AutoBeacon bool      `json:"auto_beacon"`
 }
 
-// SyncData is one batch of APRS OTA changes. Logbook, award and console rows
-// are additive; session and preferences are last-writer-wins.
+// SyncUpload says a logbook service has accepted a QSO. Service carries the
+// account fingerprint (see uploadScope), never the credentials. The QSO is
+// named by its content because row IDs differ between devices.
+type SyncUpload struct {
+	Service    string    `json:"service"`
+	Role       string    `json:"role"`
+	Station    string    `json:"station"`
+	Text       string    `json:"text"`
+	WorkedAt   time.Time `json:"worked_at"`
+	UploadedAt time.Time `json:"uploaded_at"`
+}
+
+// SyncData is one batch of APRS OTA changes. Logbook, award, console and
+// upload rows are additive; session and preferences are last-writer-wins.
 type SyncData struct {
 	Session    *SyncSession `json:"session,omitempty"`
 	Prefs      *SyncPrefs   `json:"prefs,omitempty"`
@@ -38,11 +50,12 @@ type SyncData struct {
 	QSOs       []QSOEntry   `json:"qsos,omitempty"`
 	Awards     []AwardEntry `json:"awards,omitempty"`
 	Feed       []FeedEntry  `json:"feed,omitempty"`
+	Uploads    []SyncUpload `json:"uploads,omitempty"`
 }
 
 func (d *SyncData) empty() bool {
 	return d.Session == nil && d.Prefs == nil && d.LastSeenAt == nil &&
-		len(d.QSOs) == 0 && len(d.Awards) == 0 && len(d.Feed) == 0
+		len(d.QSOs) == 0 && len(d.Awards) == 0 && len(d.Feed) == 0 && len(d.Uploads) == 0
 }
 
 func qsoSyncKey(q QSOEntry) string {
@@ -55,6 +68,24 @@ func awardSyncKey(a AwardEntry) string {
 
 func feedSyncKey(f FeedEntry) string {
 	return fmt.Sprintf("f|%s|%s|%s|%s|%d", f.Kind, f.FromCall, f.MsgID, f.Text, f.CreatedAt.Unix())
+}
+
+func uploadSyncKey(service string, q QSOEntry) string {
+	return "u|" + service + "|" + qsoSyncKey(q)
+}
+
+// matchQSO finds the local row for a QSO described by another device.
+func matchQSO(qsos []QSOEntry, role, station, text string, workedAt time.Time) (QSOEntry, bool) {
+	var best QSOEntry
+	found := false
+	for _, have := range qsos {
+		gap := have.WorkedAt.Sub(workedAt).Abs()
+		if have.Role == role && have.Station == station && have.Text == text && gap <= syncDedupWindow &&
+			(!found || gap < best.WorkedAt.Sub(workedAt).Abs()) {
+			best, found = have, true
+		}
+	}
+	return best, found
 }
 
 func lastSeenSyncKey(t time.Time) string { return fmt.Sprintf("s|%d", t.UnixNano()) }
@@ -108,6 +139,14 @@ func (s *Service) ExportSync(ctx context.Context) (*SyncData, func(), error) {
 		return nil, nil, err
 	}
 
+	if err := s.adoptUploadMarks(ctx, cfg); err != nil {
+		return nil, nil, err
+	}
+	uploads, err := s.store.listUploads(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+
 	s.mu.Lock()
 	stateCopy := s.cloneStateLocked()
 	s.mu.Unlock()
@@ -132,6 +171,19 @@ func (s *Service) ExportSync(ctx context.Context) (*SyncData, func(), error) {
 	for _, q := range qsos {
 		if add(qsoSyncKey(q)) {
 			data.QSOs = append(data.QSOs, q)
+		}
+	}
+	byID := make(map[int64]QSOEntry, len(qsos))
+	for _, q := range qsos {
+		byID[q.ID] = q
+	}
+	for _, u := range uploads {
+		q, ok := byID[u.QSOID]
+		if ok && add(uploadSyncKey(u.Service, q)) {
+			data.Uploads = append(data.Uploads, SyncUpload{
+				Service: u.Service, Role: q.Role, Station: q.Station, Text: q.Text,
+				WorkedAt: q.WorkedAt, UploadedAt: u.UploadedAt,
+			})
 		}
 	}
 	for _, a := range awards {
@@ -210,6 +262,30 @@ func (s *Service) MergeSync(ctx context.Context, data *SyncData) (int, error) {
 		qsos = append(qsos, row)
 		received = append(received, qsoSyncKey(row))
 		changed++
+	}
+
+	// After the QSOs, so marks find rows that arrived in this batch.
+	marks := make(map[string]map[int64]bool)
+	for _, in := range data.Uploads {
+		q, ok := matchQSO(qsos, in.Role, in.Station, in.Text, in.WorkedAt)
+		if !ok {
+			continue
+		}
+		done := marks[in.Service]
+		if done == nil {
+			if done, err = s.store.UploadedQSOs(ctx, in.Service); err != nil {
+				return changed, err
+			}
+			marks[in.Service] = done
+		}
+		if !done[q.ID] {
+			if err := s.store.MarkUploaded(ctx, q.ID, in.Service, in.UploadedAt); err != nil {
+				return changed, err
+			}
+			done[q.ID] = true
+			changed++
+		}
+		received = append(received, uploadSyncKey(in.Service, q))
 	}
 
 	awards, err := s.store.ListAwards(ctx)

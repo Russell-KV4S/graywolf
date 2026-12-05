@@ -3,6 +3,8 @@ package aprsota
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"html"
@@ -89,8 +91,38 @@ const (
 	uploadFatal    // credentials, network or service trouble: stop the run
 )
 
-// UpdateUploadCredentials stores the logbook credentials. Switching to another
-// account forgets what was sent to the old one.
+// uploadScope names the account a sent mark belongs to: the service plus a
+// fingerprint of the QRZ key or eQSL user. It is empty without credentials.
+// Marks are filed this way so they can sync between devices without the
+// credentials, and so another account starts with nothing sent.
+func uploadScope(cfg *Config, service string) string {
+	var account string
+	switch service {
+	case UploadQRZ:
+		account = cfg.QRZKey
+	case UploadEQSL:
+		account = strings.ToLower(cfg.EQSLUser)
+	}
+	if account == "" {
+		return ""
+	}
+	sum := sha256.Sum256([]byte(account))
+	return service + ":" + hex.EncodeToString(sum[:8])
+}
+
+// adoptUploadMarks files marks saved without an account under the stored one.
+func (s *Service) adoptUploadMarks(ctx context.Context, cfg *Config) error {
+	for _, service := range []string{UploadQRZ, UploadEQSL} {
+		if scope := uploadScope(cfg, service); scope != "" {
+			if err := s.store.renameUploads(ctx, service, scope); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// UpdateUploadCredentials stores the logbook credentials.
 func (s *Service) UpdateUploadCredentials(ctx context.Context, req UploadCredentialsRequest) (ConfigView, error) {
 	if !s.uploadMu.TryLock() {
 		return ConfigView{}, ErrUploadBusy
@@ -101,27 +133,25 @@ func (s *Service) UpdateUploadCredentials(ctx context.Context, req UploadCredent
 	if err != nil {
 		return ConfigView{}, err
 	}
-	var forget []string
+	if err := s.adoptUploadMarks(ctx, cfg); err != nil {
+		return ConfigView{}, err
+	}
 	if req.ClearQRZ {
 		cfg.QRZKey = ""
-		forget = append(forget, UploadQRZ)
-	} else if key := strings.TrimSpace(req.QRZKey); key != "" && key != cfg.QRZKey {
+	} else if key := strings.TrimSpace(req.QRZKey); key != "" {
 		cfg.QRZKey = key
-		forget = append(forget, UploadQRZ)
 	}
 	if req.ClearEQSL {
 		cfg.EQSLUser, cfg.EQSLPassword = "", ""
-		forget = append(forget, UploadEQSL)
 	} else {
 		if user := strings.TrimSpace(req.EQSLUser); user != "" && !strings.EqualFold(user, cfg.EQSLUser) {
 			cfg.EQSLUser, cfg.EQSLPassword = user, ""
-			forget = append(forget, UploadEQSL)
 		}
 		if req.EQSLPassword != "" {
 			cfg.EQSLPassword = req.EQSLPassword
 		}
 	}
-	if err := s.store.SaveUploadCredentials(ctx, cfg, forget); err != nil {
+	if err := s.store.SaveUploadCredentials(ctx, cfg); err != nil {
 		return ConfigView{}, err
 	}
 	return configViewFromModel(cfg), nil
@@ -221,9 +251,16 @@ func (s *Service) PendingUploads(ctx context.Context) (map[string]int, error) {
 	if err != nil {
 		return nil, err
 	}
+	cfg, err := s.store.GetConfig(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.adoptUploadMarks(ctx, cfg); err != nil {
+		return nil, err
+	}
 	out := make(map[string]int, 2)
 	for _, service := range []string{UploadQRZ, UploadEQSL} {
-		done, err := s.store.UploadedQSOs(ctx, service)
+		done, err := s.store.UploadedQSOs(ctx, uploadScope(cfg, service))
 		if err != nil {
 			return nil, err
 		}
@@ -267,7 +304,11 @@ func (s *Service) UploadLog(ctx context.Context, service, band, version string) 
 	if err != nil {
 		return nil, err
 	}
-	done, err := s.store.UploadedQSOs(ctx, service)
+	if err := s.adoptUploadMarks(ctx, cfg); err != nil {
+		return nil, err
+	}
+	scope := uploadScope(cfg, service)
+	done, err := s.store.UploadedQSOs(ctx, scope)
 	if err != nil {
 		return nil, err
 	}
@@ -308,7 +349,7 @@ func (s *Service) UploadLog(ctx context.Context, service, band, version string) 
 		}
 		inARow = 0
 		// The service has the record now, so note it even if the caller has gone.
-		if err := s.store.MarkUploaded(context.WithoutCancel(ctx), q.ID, service, s.nowFn()); err != nil {
+		if err := s.store.MarkUploaded(context.WithoutCancel(ctx), q.ID, scope, s.nowFn()); err != nil {
 			return nil, err
 		}
 		res.Remaining--

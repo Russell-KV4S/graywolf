@@ -2,11 +2,13 @@ package aprsota
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -16,7 +18,8 @@ import (
 
 func newUploadService(t *testing.T) *Service {
 	t.Helper()
-	cs, err := configstore.OpenMemory()
+	// A file per call: OpenMemory databases share their contents.
+	cs, err := configstore.Open(filepath.Join(t.TempDir(), "upload.db"))
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
@@ -95,6 +98,96 @@ func TestUploadQRZ(t *testing.T) {
 	}
 	if pending, _ = svc.PendingUploads(ctx); pending[UploadQRZ] != 3 {
 		t.Fatalf("pending after key change = %v", pending)
+	}
+}
+
+func TestUploadMarksSync(t *testing.T) {
+	ctx := context.Background()
+	from, to := newUploadService(t), newUploadService(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, "RESULT=OK&LOGID=1&COUNT=1")
+	}))
+	defer srv.Close()
+	from.qrzURL = srv.URL
+	setKey := func(s *Service, req UploadCredentialsRequest) {
+		t.Helper()
+		if _, err := s.UpdateUploadCredentials(ctx, req); err != nil {
+			t.Fatalf("credentials: %v", err)
+		}
+	}
+	pendingQRZ := func(s *Service) int {
+		t.Helper()
+		p, err := s.PendingUploads(ctx)
+		if err != nil {
+			t.Fatalf("PendingUploads: %v", err)
+		}
+		return p[UploadQRZ]
+	}
+	setKey(from, UploadCredentialsRequest{QRZKey: "ABCD-1234"})
+	if _, err := from.UploadLog(ctx, UploadQRZ, "2m", "1.0"); err != nil {
+		t.Fatalf("UploadLog: %v", err)
+	}
+
+	data, commit, err := from.ExportSync(ctx)
+	if err != nil || data == nil || len(data.Uploads) != 3 {
+		t.Fatalf("export: %+v %v", data, err)
+	}
+	commit()
+	blob, err := json.Marshal(data)
+	if err != nil || strings.Contains(string(blob), "ABCD-1234") {
+		t.Fatalf("key in sync data: %s %v", blob, err)
+	}
+	if again, _, err := from.ExportSync(ctx); err != nil || again != nil {
+		t.Fatalf("second export: %+v %v", again, err)
+	}
+
+	// Marks arrive before this device has the key, and apply once it does.
+	if n, err := to.MergeSync(ctx, data); err != nil || n < 3 {
+		t.Fatalf("merge: %d %v", n, err)
+	}
+	if got := pendingQRZ(to); got != 3 {
+		t.Fatalf("pending without a key = %d", got)
+	}
+	setKey(to, UploadCredentialsRequest{QRZKey: "ABCD-1234"})
+	if got := pendingQRZ(to); got != 0 {
+		t.Fatalf("pending with the same key = %d", got)
+	}
+	setKey(to, UploadCredentialsRequest{QRZKey: "WXYZ-9999"})
+	if got := pendingQRZ(to); got != 3 {
+		t.Fatalf("pending with another key = %d", got)
+	}
+	// Repeating the batch changes nothing and does not mark the other account.
+	if n, err := to.MergeSync(ctx, data); err != nil || n != 0 {
+		t.Fatalf("repeat merge: %d %v", n, err)
+	}
+	if got := pendingQRZ(to); got != 3 {
+		t.Fatalf("pending after repeat = %d", got)
+	}
+}
+
+func TestUploadMarksAdopted(t *testing.T) {
+	ctx := context.Background()
+	svc := newUploadService(t)
+	if _, err := svc.UpdateUploadCredentials(ctx, UploadCredentialsRequest{QRZKey: "ABCD-1234"}); err != nil {
+		t.Fatalf("save key: %v", err)
+	}
+	qsos, err := svc.store.ListQSOs(ctx, 0)
+	if err != nil {
+		t.Fatalf("ListQSOs: %v", err)
+	}
+	// A mark saved by an earlier release names no account.
+	if err := svc.store.MarkUploaded(ctx, qsos[0].ID, UploadQRZ, time.Now()); err != nil {
+		t.Fatalf("MarkUploaded: %v", err)
+	}
+	pending, err := svc.PendingUploads(ctx)
+	if err != nil || pending[UploadQRZ] != 2 {
+		t.Fatalf("pending = %v %v", pending, err)
+	}
+	if _, err := svc.UpdateUploadCredentials(ctx, UploadCredentialsRequest{QRZKey: "WXYZ-9999"}); err != nil {
+		t.Fatalf("change key: %v", err)
+	}
+	if pending, err = svc.PendingUploads(ctx); err != nil || pending[UploadQRZ] != 3 {
+		t.Fatalf("pending for the new key = %v %v", pending, err)
 	}
 }
 

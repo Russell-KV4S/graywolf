@@ -6,6 +6,7 @@
   import OtaOpDetailModal from '../components/aprsota/OtaOpDetailModal.svelte';
   import OtaLogbookTab from '../components/aprsota/OtaLogbookTab.svelte';
   import OtaSettingsTab from '../components/aprsota/OtaSettingsTab.svelte';
+  import LinkedText from '../components/LinkedText.svelte';
   import {
     getAprsOtaState,
     sendAprsOtaCommand,
@@ -659,18 +660,18 @@
           {#each feed as entry}
             {#if entry.kind === 'note'}
               <div class="feed-note">
-                <span>{entry.text}</span>
+                <span><LinkedText text={entry.text} /></span>
                 <span class="feed-time">{fmtTime(entry.created_at)}</span>
               </div>
             {:else if entry.kind === 'data'}
               <div class="feed-data">
-                <code>{entry.text}</code>
+                <code><LinkedText text={entry.text} /></code>
                 <span class="feed-time">{fmtTime(entry.created_at)}</span>
               </div>
             {:else}
               <div class="feed-row" class:out={entry.kind === 'out'}>
                 <div class="bubble" class:out={entry.kind === 'out'}>
-                  <div class="bubble-text">{entry.text}</div>
+                  <div class="bubble-text"><LinkedText text={entry.text} /></div>
                   <div class="bubble-meta">
                     <span>{fmtTime(entry.created_at)}</span>
                     {#if entry.via}<span>· {entry.via}</span>{/if}
