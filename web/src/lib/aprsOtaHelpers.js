@@ -9,6 +9,73 @@ const SYNONYMS = {
   CANCEL: 'UNPLAN',
 };
 
+// Hover text for the command buttons, keyed by commandOf() names.
+export const COMMAND_HELP = {
+  HOST: 'Start hosting an op. Sent over RF only; a position beacon must follow within 5 minutes.',
+  PING: 'Check that the bot hears you, and whether your message arrived by RF.',
+  CQ: 'Ask the bot who is on the air right now.',
+  TIME: 'While hosting: how long until your op goes off the air.',
+  PLAN: 'Announce a future op. Opens a form for the start time and description.',
+  BLAST: 'Send one message to everyone on an op. Opens a form for the message.',
+  STAY: 'Add 30 minutes to your op (2 hours maximum).',
+  CHASERS: 'List the chasers still waiting for your QSL.',
+  DONE: 'End your op. Opens a form for an optional signoff.',
+};
+
+// Operator's saved default message per command dialog. CHASE and QSL are kept
+// in the server config so they sync between devices (SYNCED_MESSAGE_FIELDS);
+// the rest are kept in this browser.
+export const SYNCED_MESSAGE_FIELDS = { CHASE: 'chase_message', QSL: 'qsl_message' };
+
+// The saved CHASE or QSL default from the server config, or null.
+export function syncedMessage(mode, config) {
+  return config?.[SYNCED_MESSAGE_FIELDS[mode]] || null;
+}
+
+// CHASE and QSL defaults that an earlier version left in this browser, as an
+// update request, or null when there is nothing to move to the server. Once the
+// server holds a saved choice, even a blank one, it wins.
+export function browserMessagesToImport(config, storage = globalThis.localStorage) {
+  if (config?.messages_saved !== false) return null;
+  const request = {};
+  for (const [mode, field] of Object.entries(SYNCED_MESSAGE_FIELDS)) {
+    const text = loadSavedMessage(mode, storage);
+    if (text) request[field] = text;
+  }
+  return Object.keys(request).length ? request : null;
+}
+
+const SAVED_PREFIX = 'graywolf.aprsota.message.';
+
+// Returns the saved text, or null when nothing is saved for this command.
+export function loadSavedMessage(mode, storage = globalThis.localStorage) {
+  try { return storage.getItem(SAVED_PREFIX + mode) ?? null; }
+  catch { return null; }
+}
+
+// Saves text as the default for this command; blank text removes it.
+// Returns what is saved afterwards.
+export function saveMessage(mode, text, storage = globalThis.localStorage) {
+  const body = String(text || '').trim();
+  try {
+    if (body) storage.setItem(SAVED_PREFIX + mode, body);
+    else storage.removeItem(SAVED_PREFIX + mode);
+  } catch {
+    return loadSavedMessage(mode, storage);
+  }
+  return body || null;
+}
+
+// The command a one-click Chase or QSL sends from the saved default, or null
+// when the dialog has to open: nothing saved, no station, or too long to send.
+export function savedCommand(mode, target, config) {
+  const build = { CHASE: buildChaseCommand, QSL: buildQslCommand }[mode];
+  const text = build ? syncedMessage(mode, config) : null;
+  if (!text || !String(target || '').trim()) return null;
+  const command = build(target, text);
+  return command.length > MAX_APRS_TEXT ? null : command;
+}
+
 export function baseCall(call) {
   return String(call || '').trim().toUpperCase().split('-')[0];
 }
@@ -111,4 +178,39 @@ export function adifFilename(callsign, date = new Date()) {
   const mm = String(date.getUTCMonth() + 1).padStart(2, '0');
   const dd = String(date.getUTCDate()).padStart(2, '0');
   return `${base}_APRSOTA_${yyyy}-${mm}-${dd}.adi`;
+}
+
+// ADIF band names offered for logbook export. QSOs do not record a band, so the
+// operator picks it; the choice is remembered on this device.
+export const ADIF_BANDS = [
+  '160m', '80m', '60m', '40m', '30m', '20m', '17m', '15m', '12m', '10m',
+  '6m', '4m', '2m', '1.25m', '70cm', '33cm', '23cm', '13cm',
+];
+
+const ADIF_BAND_KEY = 'graywolf.aprsota.adifBand';
+
+export function loadAdifBand(storage = globalThis.localStorage) {
+  try {
+    const band = storage?.getItem(ADIF_BAND_KEY);
+    return ADIF_BANDS.includes(band) ? band : '2m';
+  } catch {
+    return '2m';
+  }
+}
+
+export function saveAdifBand(band, storage = globalThis.localStorage) {
+  try {
+    storage?.setItem(ADIF_BAND_KEY, band);
+  } catch {
+    // Storage can be blocked; the choice then lasts until reload.
+  }
+}
+
+// One-line outcome of a logbook upload (aprsota.UploadResult).
+export function uploadSummary(result) {
+  const parts = [`${result?.sent || 0} sent`];
+  if (result?.duplicates) parts.push(`${result.duplicates} already there`);
+  if (result?.failed) parts.push(`${result.failed} rejected`);
+  if (result?.remaining) parts.push(`${result.remaining} still to send`);
+  return parts.join(', ');
 }

@@ -3,10 +3,13 @@
   import { Button, Input, Badge } from '@chrissnell/chonky-ui';
   import {
     updateAprsOtaConfig,
+    updateAprsOtaUploadCredentials,
+    testAprsOtaUploadLogin,
     validateAprsOtaToken,
   } from '../../api/aprsota.js';
   import { api } from '../../lib/api.js';
   import { sendableBeacons } from '../../lib/messagesBeacon.js';
+  import { MAX_APRS_TEXT } from '../../lib/aprsOtaHelpers.js';
   import { toasts } from '../../lib/stores.js';
 
   let {
@@ -20,6 +23,7 @@
       beacon_id: 0,
     },
     onupdated,
+    onsavemessages,
   } = $props();
 
   let tokenInput = $state('');
@@ -30,6 +34,86 @@
   let saving = $state(false);
   let testing = $state(false);
   let testResult = $state('');
+
+  // Default messages are saved in the server config and sync between devices.
+  // The limits leave room for the command word and a 9-character callsign.
+  const CHASE_MAX = MAX_APRS_TEXT - 'CHASE '.length - 10;
+  const QSL_MAX = MAX_APRS_TEXT - 'QSL '.length - 10;
+  let chaseDefault = $state('');
+  let qslDefault = $state('');
+  let savingMessages = $state(false);
+
+  // Refill a box only when its saved value changes (loaded, or synced from
+  // another device), so the 10 s config reload does not overwrite typing.
+  const savedChase = $derived(config.chase_message || '');
+  const savedQsl = $derived(config.qsl_message || '');
+  $effect(() => { chaseDefault = savedChase; });
+  $effect(() => { qslDefault = savedQsl; });
+
+  // Logbook upload credentials. The server stores them and never sends the key
+  // or password back.
+  let qrzKey = $state('');
+  let eqslUser = $state('');
+  let eqslPassword = $state('');
+  let savingUploads = $state(false);
+  let eqslUserLoaded = false;
+
+  // The page re-reads the config every 10 s; fill the user name only once so
+  // typing is not overwritten.
+  $effect(() => {
+    if (!eqslUserLoaded && config.eqsl_user) {
+      eqslUser = config.eqsl_user;
+      eqslUserLoaded = true;
+    }
+  });
+
+  async function saveUploads(payload, message) {
+    savingUploads = true;
+    try {
+      const next = await updateAprsOtaUploadCredentials(payload);
+      qrzKey = '';
+      eqslPassword = '';
+      loginChecks = {};
+      eqslUser = next?.eqsl_user ?? '';
+      toasts.success(message);
+      onupdated?.(next);
+    } catch (e) {
+      toasts.error(e?.message || 'Failed to save logbook login.');
+    } finally {
+      savingUploads = false;
+    }
+  }
+
+  let testingLogin = $state(''); // service under test, or ''
+  let loginChecks = $state({}); // service -> { ok, message }
+
+  async function testLogin(service, payload) {
+    testingLogin = service;
+    loginChecks = { ...loginChecks, [service]: null };
+    let check;
+    try {
+      check = await testAprsOtaUploadLogin(service, payload);
+    } catch (e) {
+      check = { ok: false, message: e?.message || 'The test failed.' };
+    } finally {
+      testingLogin = '';
+    }
+    loginChecks = { ...loginChecks, [service]: check };
+    if (check?.ok) toasts.success(check.message);
+    else toasts.error(check?.message || 'The test failed.');
+  }
+
+  async function saveDefaults() {
+    savingMessages = true;
+    const chase = chaseDefault.trim();
+    const qsl = qslDefault.trim();
+    if (await onsavemessages?.({ chase_message: chase, qsl_message: qsl })) {
+      chaseDefault = chase;
+      qslDefault = qsl;
+      toasts.success('Default messages saved.');
+    }
+    savingMessages = false;
+  }
 
   $effect(() => {
     defaultVia = config.default_via || 'is_fallback';
@@ -144,6 +228,115 @@
   </section>
 
   <section class="card">
+    <div>
+      <h3>One-Click Messages</h3>
+      <p class="muted">
+        With a default saved, the <strong>Chase</strong> or <strong>QSL</strong> button transmits it
+        right away. Leave a box blank to open the message window instead. Shared with your other devices when sync is on.
+      </p>
+    </div>
+
+    <label class="field">
+      <span class="label">Default Chase message ({chaseDefault.length}/{CHASE_MAX})</span>
+      <Input bind:value={chaseDefault} maxlength={CHASE_MAX} placeholder="e.g. 599 from EM63" />
+    </label>
+
+    <label class="field">
+      <span class="label">Default QSL message ({qslDefault.length}/{QSL_MAX})</span>
+      <Input bind:value={qslDefault} maxlength={QSL_MAX} placeholder="e.g. 73 thanks!" />
+    </label>
+
+    <div class="row-actions">
+      <Button variant="primary" onclick={saveDefaults} disabled={savingMessages}>Save Messages</Button>
+    </div>
+  </section>
+
+  <section class="card">
+    <div>
+      <h3>Logbook Uploads</h3>
+      <p class="muted">
+        Adds <strong>Send to QRZ</strong> and <strong>Send to eQSL</strong> to the Logbook tab. These
+        stay on this Graywolf install and are not synced to other devices.
+      </p>
+    </div>
+
+    <label class="field">
+      <span class="label">QRZ Logbook API key</span>
+      <Input
+        type="password"
+        autocomplete="off"
+        bind:value={qrzKey}
+        placeholder={config.has_qrz_key ? 'Saved (enter a new key to replace)' : 'From your QRZ logbook settings'}
+      />
+      <span class="hint">QRZ requires an XML Logbook Data subscription or higher for uploads.</span>
+    </label>
+    <div class="row-actions">
+      <Button
+        size="sm"
+        variant="primary"
+        disabled={savingUploads || !qrzKey.trim()}
+        onclick={() => saveUploads({ qrz_key: qrzKey.trim() }, 'QRZ key saved.')}
+      >
+        Save QRZ Key
+      </Button>
+      <Button
+        size="sm"
+        disabled={Boolean(testingLogin) || (!qrzKey.trim() && !config.has_qrz_key)}
+        onclick={() => testLogin('qrz', { qrz_key: qrzKey.trim() })}
+      >
+        {testingLogin === 'qrz' ? 'Testing…' : 'Test'}
+      </Button>
+      {#if config.has_qrz_key}
+        <Button size="sm" disabled={savingUploads} onclick={() => saveUploads({ clear_qrz: true }, 'QRZ key removed.')}>
+          Remove
+        </Button>
+      {/if}
+    </div>
+    {#if loginChecks.qrz}
+      <p class="check" class:bad={!loginChecks.qrz.ok} role="status">{loginChecks.qrz.message}</p>
+    {/if}
+
+    <label class="field">
+      <span class="label">eQSL user name (callsign)</span>
+      <Input autocomplete="off" bind:value={eqslUser} placeholder="Your eQSL.cc callsign" />
+    </label>
+    <label class="field">
+      <span class="label">eQSL password</span>
+      <Input
+        type="password"
+        autocomplete="new-password"
+        bind:value={eqslPassword}
+        placeholder={config.has_eqsl_password ? 'Saved (enter a new password to replace)' : ''}
+      />
+    </label>
+    <div class="row-actions">
+      <Button
+        size="sm"
+        variant="primary"
+        disabled={savingUploads || !eqslUser.trim() || (!eqslPassword && !config.has_eqsl_password)}
+        onclick={() => saveUploads({ eqsl_user: eqslUser.trim(), eqsl_password: eqslPassword }, 'eQSL login saved.')}
+      >
+        Save eQSL Login
+      </Button>
+      <Button
+        size="sm"
+        disabled={Boolean(testingLogin) || !eqslUser.trim() || (!eqslPassword && !config.has_eqsl_password)}
+        onclick={() => testLogin('eqsl', { eqsl_user: eqslUser.trim(), eqsl_password: eqslPassword })}
+      >
+        {testingLogin === 'eqsl' ? 'Testing…' : 'Test'}
+      </Button>
+      {#if config.eqsl_user}
+        <Button size="sm" disabled={savingUploads} onclick={() => saveUploads({ clear_eqsl: true }, 'eQSL login removed.')}>
+          Remove
+        </Button>
+      {/if}
+    </div>
+    {#if loginChecks.eqsl}
+      <p class="check" class:bad={!loginChecks.eqsl.ok} role="status">{loginChecks.eqsl.message}</p>
+    {/if}
+  </section>
+
+  <section class="card">
     <h3>Operating Defaults</h3>
 
     <label class="field">
@@ -212,6 +405,8 @@
     font-size: 13px;
     cursor: pointer;
   }
+  .check { margin: 0; font-size: 12px; color: var(--accent); }
+  .check.bad { color: var(--error); }
   .row-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .meta-kv { display: flex; align-items: center; gap: 8px; font-size: 12px; flex-wrap: wrap; }
   .muted, .hint { font-size: 12px; color: var(--text-secondary); line-height: 1.4; }

@@ -24,6 +24,18 @@ type Config struct {
 	AutoBeacon bool      `gorm:"column:auto_beacon"`
 	BeaconID   uint32    `gorm:"column:beacon_id"`
 	UpdatedAt  time.Time `gorm:"column:updated_at"`
+
+	// Logbook upload credentials. Never returned to the UI or synced.
+	QRZKey       string `gorm:"column:qrz_key"`
+	EQSLUser     string `gorm:"column:eqsl_user"`
+	EQSLPassword string `gorm:"column:eqsl_password"`
+
+	// One-click messages, synced between devices. MessagesUpdatedAt is separate
+	// from UpdatedAt so that saving them does not make the preferences newer; it
+	// is nil until they are first saved.
+	ChaseMessage      string     `gorm:"column:chase_message"`
+	QSLMessage        string     `gorm:"column:qsl_message"`
+	MessagesUpdatedAt *time.Time `gorm:"column:messages_updated_at"`
 }
 
 func (Config) TableName() string { return "aprs_ota_config" }
@@ -162,6 +174,70 @@ func (s *Store) SaveConfig(ctx context.Context, cfg *Config) error {
 		"beacon_id":    cfg.BeaconID,
 		"updated_at":   time.Now().UTC(),
 	}).Error
+}
+
+// SaveUploadCredentials stores the logbook credentials in cfg.
+func (s *Store) SaveUploadCredentials(ctx context.Context, cfg *Config) error {
+	return s.db.WithContext(ctx).Model(&Config{}).Where("id = 1").Updates(map[string]any{
+		"qrz_key":       cfg.QRZKey,
+		"eqsl_user":     cfg.EQSLUser,
+		"eqsl_password": cfg.EQSLPassword,
+		"updated_at":    time.Now().UTC(),
+	}).Error
+}
+
+// SaveMessages stores the one-click messages in cfg as changed at at.
+func (s *Store) SaveMessages(ctx context.Context, cfg *Config, at time.Time) error {
+	return s.db.WithContext(ctx).Model(&Config{}).Where("id = 1").UpdateColumns(map[string]any{
+		"chase_message":       cfg.ChaseMessage,
+		"qsl_message":         cfg.QSLMessage,
+		"messages_updated_at": at.UTC(),
+	}).Error
+}
+
+type uploadRow struct {
+	QSOID      int64     `gorm:"column:qso_id"`
+	Service    string    `gorm:"column:service"`
+	UploadedAt time.Time `gorm:"column:uploaded_at"`
+}
+
+// listUploads returns every sent mark.
+func (s *Store) listUploads(ctx context.Context) ([]uploadRow, error) {
+	var rows []uploadRow
+	err := s.db.WithContext(ctx).
+		Raw("SELECT qso_id, service, uploaded_at FROM aprs_ota_uploads ORDER BY qso_id, service").
+		Scan(&rows).Error
+	return rows, err
+}
+
+// renameUploads moves the sent marks filed under from to to.
+func (s *Store) renameUploads(ctx context.Context, from, to string) error {
+	return s.db.WithContext(ctx).
+		Exec("UPDATE OR REPLACE aprs_ota_uploads SET service = ? WHERE service = ?", to, from).Error
+}
+
+// UploadedQSOs returns the IDs of the QSOs marked as accepted under service.
+func (s *Store) UploadedQSOs(ctx context.Context, service string) (map[int64]bool, error) {
+	var ids []int64
+	err := s.db.WithContext(ctx).
+		Raw("SELECT qso_id FROM aprs_ota_uploads WHERE service = ?", service).
+		Scan(&ids).Error
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[int64]bool, len(ids))
+	for _, id := range ids {
+		out[id] = true
+	}
+	return out, nil
+}
+
+// MarkUploaded records that service accepted the QSO.
+func (s *Store) MarkUploaded(ctx context.Context, qsoID int64, service string, at time.Time) error {
+	return s.db.WithContext(ctx).Exec(
+		"INSERT OR REPLACE INTO aprs_ota_uploads (qso_id, service, uploaded_at) VALUES (?, ?, ?)",
+		qsoID, service, at.UTC(),
+	).Error
 }
 
 // LoadState returns the persisted State and LastSeenAt timestamp.

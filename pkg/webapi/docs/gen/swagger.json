@@ -770,6 +770,200 @@
                 }
             }
         },
+        "/aprsfi/config": {
+            "get": {
+                "security": [
+                    {
+                        "CookieAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "messages"
+                ],
+                "summary": "Get aprs.fi backfill settings",
+                "operationId": "getAprsFiConfig",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/dto.AprsFiConfigResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "CookieAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "messages"
+                ],
+                "summary": "Update aprs.fi backfill settings",
+                "operationId": "updateAprsFiConfig",
+                "parameters": [
+                    {
+                        "description": "Settings",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.AprsFiConfigRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/dto.AprsFiConfigResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/aprsfi/fetch": {
+            "post": {
+                "security": [
+                    {
+                        "CookieAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "messages"
+                ],
+                "summary": "Backfill messages from aprs.fi",
+                "operationId": "fetchAprsFi",
+                "parameters": [
+                    {
+                        "description": "What to fetch",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.AprsFiFetchRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/dto.AprsFiFetchResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "502": {
+                        "description": "Bad Gateway",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/aprsfi/test": {
+            "post": {
+                "security": [
+                    {
+                        "CookieAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "messages"
+                ],
+                "summary": "Test an aprs.fi API key",
+                "operationId": "testAprsFi",
+                "parameters": [
+                    {
+                        "description": "Key to test; empty uses the saved key",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.AprsFiTestRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/dto.AprsFiTestResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "502": {
+                        "description": "Bad Gateway",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/aprsota/api/operators/{callsign}": {
             "get": {
                 "security": [
@@ -1405,6 +1599,57 @@
                 }
             }
         },
+        "/aprsota/messages": {
+            "put": {
+                "security": [
+                    {
+                        "CookieAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "aprs-ota"
+                ],
+                "summary": "Update APRS OTA one-click messages",
+                "operationId": "updateAprsOtaMessages",
+                "parameters": [
+                    {
+                        "description": "Messages",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.AprsOtaMessagesRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/aprsota.ConfigView"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/aprsota/qsos": {
             "get": {
                 "security": [
@@ -1538,6 +1783,227 @@
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/aprsota.Snapshot"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/aprsota/uploads/config": {
+            "put": {
+                "security": [
+                    {
+                        "CookieAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "aprs-ota"
+                ],
+                "summary": "Update APRS OTA logbook upload credentials",
+                "operationId": "updateAprsOtaUploadCredentials",
+                "parameters": [
+                    {
+                        "description": "Credentials",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.AprsOtaUploadCredentialsRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/aprsota.ConfigView"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/aprsota/uploads/{service}": {
+            "post": {
+                "security": [
+                    {
+                        "CookieAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "aprs-ota"
+                ],
+                "summary": "Upload the APRS OTA logbook to QRZ or eQSL",
+                "operationId": "uploadAprsOtaLog",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "qrz or eqsl",
+                        "name": "service",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Upload options",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.AprsOtaUploadRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/aprsota.UploadResult"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "412": {
+                        "description": "Precondition Failed",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/aprsota/uploads/{service}/test": {
+            "post": {
+                "security": [
+                    {
+                        "CookieAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "aprs-ota"
+                ],
+                "summary": "Test APRS OTA logbook upload credentials",
+                "operationId": "testAprsOtaUploadLogin",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "qrz or eqsl",
+                        "name": "service",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Unsaved credentials; blank fields use the stored ones",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.AprsOtaUploadCredentialsRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/aprsota.LoginCheck"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
+                        }
+                    },
+                    "412": {
+                        "description": "Precondition Failed",
+                        "schema": {
+                            "$ref": "#/definitions/webtypes.ErrorResponse"
                         }
                     },
                     "500": {
@@ -10008,13 +10474,32 @@
                 "beacon_id": {
                     "type": "integer"
                 },
+                "chase_message": {
+                    "type": "string"
+                },
                 "default_via": {
                     "type": "string"
+                },
+                "eqsl_user": {
+                    "type": "string"
+                },
+                "has_eqsl_password": {
+                    "type": "boolean"
+                },
+                "has_qrz_key": {
+                    "type": "boolean"
                 },
                 "has_token": {
                     "type": "boolean"
                 },
+                "messages_saved": {
+                    "description": "MessagesSaved is false until the one-click messages are first saved or\nreceived from another device.",
+                    "type": "boolean"
+                },
                 "ota_user_id": {
+                    "type": "string"
+                },
+                "qsl_message": {
                     "type": "string"
                 }
             }
@@ -10054,6 +10539,17 @@
                 },
                 "via": {
                     "type": "string"
+                }
+            }
+        },
+        "aprsota.LoginCheck": {
+            "type": "object",
+            "properties": {
+                "message": {
+                    "type": "string"
+                },
+                "ok": {
+                    "type": "boolean"
                 }
             }
         },
@@ -10748,6 +11244,50 @@
                 }
             }
         },
+        "aprsota.UploadError": {
+            "type": "object",
+            "properties": {
+                "reason": {
+                    "type": "string"
+                },
+                "station": {
+                    "type": "string"
+                },
+                "worked_at": {
+                    "type": "string"
+                }
+            }
+        },
+        "aprsota.UploadResult": {
+            "type": "object",
+            "properties": {
+                "duplicates": {
+                    "type": "integer"
+                },
+                "errors": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/aprsota.UploadError"
+                    }
+                },
+                "failed": {
+                    "type": "integer"
+                },
+                "remaining": {
+                    "type": "integer"
+                },
+                "sent": {
+                    "type": "integer"
+                },
+                "service": {
+                    "type": "string"
+                },
+                "stopped": {
+                    "description": "Stopped explains why the run ended early, when it did.",
+                    "type": "string"
+                }
+            }
+        },
         "aprsota.Water": {
             "type": "object",
             "properties": {
@@ -11190,6 +11730,88 @@
                 }
             }
         },
+        "dto.AprsFiConfigRequest": {
+            "type": "object",
+            "properties": {
+                "api_key": {
+                    "description": "empty keeps the saved key",
+                    "type": "string"
+                },
+                "clear_api_key": {
+                    "description": "removes the saved key",
+                    "type": "boolean"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "extra_calls": {
+                    "description": "comma-separated call signs",
+                    "type": "string"
+                }
+            }
+        },
+        "dto.AprsFiConfigResponse": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "extra_calls": {
+                    "type": "string"
+                },
+                "has_api_key": {
+                    "type": "boolean"
+                },
+                "last_error": {
+                    "type": "string"
+                },
+                "last_fetch_at": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.AprsFiFetchRequest": {
+            "type": "object",
+            "properties": {
+                "force": {
+                    "description": "operator pressed the button",
+                    "type": "boolean"
+                },
+                "peer": {
+                    "description": "empty fetches the inbox",
+                    "type": "string"
+                }
+            }
+        },
+        "dto.AprsFiFetchResponse": {
+            "type": "object",
+            "properties": {
+                "imported": {
+                    "type": "integer"
+                },
+                "skipped": {
+                    "description": "throttled; nothing was requested",
+                    "type": "boolean"
+                }
+            }
+        },
+        "dto.AprsFiTestRequest": {
+            "type": "object",
+            "properties": {
+                "api_key": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.AprsFiTestResponse": {
+            "type": "object",
+            "properties": {
+                "found": {
+                    "description": "messages aprs.fi returned for our calls",
+                    "type": "integer"
+                }
+            }
+        },
         "dto.AprsOtaBeaconRequest": {
             "type": "object",
             "properties": {
@@ -11232,9 +11854,27 @@
                 }
             }
         },
+        "dto.AprsOtaMessagesRequest": {
+            "type": "object",
+            "properties": {
+                "chase_message": {
+                    "type": "string"
+                },
+                "qsl_message": {
+                    "type": "string"
+                }
+            }
+        },
         "dto.AprsOtaQSOsResponse": {
             "type": "object",
             "properties": {
+                "pending_uploads": {
+                    "description": "PendingUploads counts, per logbook service, the QSOs not yet accepted.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "integer"
+                    }
+                },
                 "qsos": {
                     "type": "array",
                     "items": {
@@ -11243,6 +11883,34 @@
                 },
                 "stats": {
                     "$ref": "#/definitions/aprsota.Stats"
+                }
+            }
+        },
+        "dto.AprsOtaUploadCredentialsRequest": {
+            "type": "object",
+            "properties": {
+                "clear_eqsl": {
+                    "type": "boolean"
+                },
+                "clear_qrz": {
+                    "type": "boolean"
+                },
+                "eqsl_password": {
+                    "type": "string"
+                },
+                "eqsl_user": {
+                    "type": "string"
+                },
+                "qrz_key": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.AprsOtaUploadRequest": {
+            "type": "object",
+            "properties": {
+                "band": {
+                    "type": "string"
                 }
             }
         },

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
+	"net/http"
 	"sort"
 	"strings"
 	"sync"
@@ -72,6 +73,23 @@ type ConfigView struct {
 	DefaultVia string `json:"default_via"`
 	AutoBeacon bool   `json:"auto_beacon"`
 	BeaconID   uint32 `json:"beacon_id"`
+
+	HasQRZKey       bool   `json:"has_qrz_key"`
+	EQSLUser        string `json:"eqsl_user"`
+	HasEQSLPassword bool   `json:"has_eqsl_password"`
+
+	ChaseMessage string `json:"chase_message"`
+	QSLMessage   string `json:"qsl_message"`
+	// MessagesSaved is false until the one-click messages are first saved or
+	// received from another device.
+	MessagesSaved bool `json:"messages_saved"`
+}
+
+// UpdateMessagesRequest changes the one-click messages. A nil field keeps the
+// stored value; a blank one removes it.
+type UpdateMessagesRequest struct {
+	ChaseMessage *string `json:"chase_message"`
+	QSLMessage   *string `json:"qsl_message"`
 }
 
 // UpdateConfigRequest updates APRS OTA configuration.
@@ -101,19 +119,19 @@ type OpView struct {
 
 // Snapshot is the complete APRS OTA state returned by GET /api/aprsota/state.
 type Snapshot struct {
-	OurCall         string         `json:"our_call"`
-	State           *State         `json:"state"`
-	Ops             []OpView       `json:"ops"`
-	OpsUpdatedAt    *time.Time     `json:"ops_updated_at,omitempty"`
-	OpsSource       string         `json:"ops_source"` // "none" | "rf" | "api" | "both"
-	Feed            []FeedEntry    `json:"feed"`
-	UnreadCount     int            `json:"unread_count"`
-	Stats           Stats          `json:"stats"`
-	Awards          []AwardEntry   `json:"awards"`
-	Cooldowns       map[string]int `json:"cooldowns"`
-	Config          ConfigView     `json:"config"`
-	APILastSyncAt   *time.Time     `json:"api_last_sync_at,omitempty"`
-	APILastError    string         `json:"api_last_error,omitempty"`
+	OurCall       string         `json:"our_call"`
+	State         *State         `json:"state"`
+	Ops           []OpView       `json:"ops"`
+	OpsUpdatedAt  *time.Time     `json:"ops_updated_at,omitempty"`
+	OpsSource     string         `json:"ops_source"` // "none" | "rf" | "api" | "both"
+	Feed          []FeedEntry    `json:"feed"`
+	UnreadCount   int            `json:"unread_count"`
+	Stats         Stats          `json:"stats"`
+	Awards        []AwardEntry   `json:"awards"`
+	Cooldowns     map[string]int `json:"cooldowns"`
+	Config        ConfigView     `json:"config"`
+	APILastSyncAt *time.Time     `json:"api_last_sync_at,omitempty"`
+	APILastError  string         `json:"api_last_error,omitempty"`
 }
 
 // Service coordinates APRS OTA protocol state, RF bot messaging, confirming beacons,
@@ -142,14 +160,23 @@ type Service struct {
 	chaserGrids   map[string]string
 	lastChaseVia  string
 
+	// Logbook uploads (upload.go). uploadMu allows one run at a time.
+	uploadMu   sync.Mutex
+	uploadHTTP *http.Client
+	qrzURL     string
+	eqslURL    string
+	// eqslCheckURL answers login tests.
+	eqslCheckURL string
+
 	// qsoMu makes the repeat-QSL check and the insert one step.
 	qsoMu sync.Mutex
 
 	// Device sync bookkeeping (sync.go).
-	syncMu      sync.Mutex
-	syncSent    map[string]bool
-	syncSession string
-	syncPrefs   string
+	syncMu       sync.Mutex
+	syncSent     map[string]bool
+	syncSession  string
+	syncPrefs    string
+	syncMessages string
 }
 
 // NewService constructs an APRS OTA Service.
@@ -183,6 +210,10 @@ func NewService(cfg ServiceConfig) (*Service, error) {
 	return &Service{
 		store:         store,
 		httpAPI:       NewHTTPClient(),
+		uploadHTTP:    newUploadClient(),
+		qrzURL:        defaultQRZURL,
+		eqslURL:       defaultEQSLURL,
+		eqslCheckURL:  defaultEQSLCheckURL,
 		ourCall:       ourCall,
 		position:      cfg.Position,
 		beacons:       cfg.Beacons,
@@ -844,6 +875,40 @@ func (s *Service) UpdateConfig(ctx context.Context, req UpdateConfigRequest) (Co
 	return configViewFromModel(cfg), nil
 }
 
+// UpdateMessages persists the one-click Chase and QSL messages.
+func (s *Service) UpdateMessages(ctx context.Context, req UpdateMessagesRequest) (ConfigView, error) {
+	cfg, err := s.store.GetConfig(ctx)
+	if err != nil {
+		return ConfigView{}, err
+	}
+	set := func(dst *string, src *string) error {
+		if src == nil {
+			return nil
+		}
+		text := strings.TrimSpace(*src)
+		if len(text) > maxSavedMessage {
+			return fmt.Errorf("message is longer than %d characters", maxSavedMessage)
+		}
+		*dst = text
+		return nil
+	}
+	if err := set(&cfg.ChaseMessage, req.ChaseMessage); err != nil {
+		return ConfigView{}, err
+	}
+	if err := set(&cfg.QSLMessage, req.QSLMessage); err != nil {
+		return ConfigView{}, err
+	}
+	now := s.nowFn().UTC()
+	if err := s.store.SaveMessages(ctx, cfg, now); err != nil {
+		return ConfigView{}, err
+	}
+	cfg.MessagesUpdatedAt = &now
+	return configViewFromModel(cfg), nil
+}
+
+// maxSavedMessage is the APRS message text limit.
+const maxSavedMessage = 67
+
 // ValidateToken verifies a supplied or stored API token against GET /api/v1/client.
 func (s *Service) ValidateToken(ctx context.Context, tokenOverride string) (*ClientInfo, error) {
 	cfg, err := s.store.GetConfig(ctx)
@@ -985,5 +1050,13 @@ func configViewFromModel(c *Config) ConfigView {
 		DefaultVia: c.DefaultVia,
 		AutoBeacon: c.AutoBeacon,
 		BeaconID:   c.BeaconID,
+
+		HasQRZKey:       c.QRZKey != "",
+		EQSLUser:        c.EQSLUser,
+		HasEQSLPassword: c.EQSLPassword != "",
+
+		ChaseMessage:  c.ChaseMessage,
+		QSLMessage:    c.QSLMessage,
+		MessagesSaved: c.MessagesUpdatedAt != nil,
 	}
 }

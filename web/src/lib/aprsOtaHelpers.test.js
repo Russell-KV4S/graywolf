@@ -10,6 +10,13 @@ import {
   formatMinutesLeft,
   formatOtaDistance,
   adifFilename,
+  loadAdifBand,
+  saveAdifBand,
+  loadSavedMessage,
+  saveMessage,
+  savedCommand,
+  browserMessagesToImport,
+  uploadSummary,
 } from './aprsOtaHelpers.js';
 
 describe('aprsOtaHelpers', () => {
@@ -46,4 +53,59 @@ describe('aprsOtaHelpers', () => {
     assert.equal(formatOtaDistance(100, 'imperial'), '62 mi');
     assert.equal(adifFilename('KV4S-7', new Date('2026-12-02T12:00:00Z')), 'KV4S_APRSOTA_2026-12-02.adi');
   });
+});
+
+it('saved default messages are kept per command and cleared by blank text', () => {
+  const data = new Map();
+  const storage = {
+    getItem: (k) => (data.has(k) ? data.get(k) : null),
+    setItem: (k, v) => data.set(k, v),
+    removeItem: (k) => data.delete(k),
+  };
+  assert.equal(loadSavedMessage('QSL', storage), null);
+  assert.equal(saveMessage('QSL', '  Thanks! 73 ', storage), 'Thanks! 73');
+  assert.equal(loadSavedMessage('QSL', storage), 'Thanks! 73');
+  assert.equal(loadSavedMessage('CHASE', storage), null);
+  assert.equal(saveMessage('QSL', '', storage), null);
+  assert.equal(loadSavedMessage('QSL', storage), null);
+});
+
+it('one-click Chase and QSL send only a saved default that fits', () => {
+  assert.equal(savedCommand('CHASE', 'DL7PJ-9', {}), null);
+  assert.equal(savedCommand('CHASE', 'DL7PJ-9', undefined), null);
+  const config = { chase_message: '599 EM63', qsl_message: '' };
+  assert.equal(savedCommand('CHASE', 'dl7pj-9', config), 'CHASE DL7PJ-9 599 EM63');
+  assert.equal(savedCommand('QSL', 'DL7PJ-9', config), null);
+  assert.equal(savedCommand('CHASE', '', config), null);
+  assert.equal(savedCommand('CHASE', 'DL7PJ-9', { chase_message: 'x'.repeat(60) }), null);
+  assert.equal(savedCommand('HOST', 'DL7PJ-9', config), null);
+});
+
+it('browser-held Chase and QSL defaults move to the server only once', () => {
+  const data = new Map([['graywolf.aprsota.message.QSL', '73 thanks']]);
+  const storage = { getItem: (k) => data.get(k) ?? null };
+  assert.deepEqual(browserMessagesToImport({ messages_saved: false }, storage), { qsl_message: '73 thanks' });
+  assert.equal(browserMessagesToImport({ messages_saved: true }, storage), null);
+  assert.equal(browserMessagesToImport(undefined, storage), null);
+  assert.equal(browserMessagesToImport({ messages_saved: false }, { getItem: () => null }), null);
+});
+
+describe('ADIF export band', () => {
+  it('defaults to 2m and remembers a valid choice', () => {
+    const data = new Map();
+    const storage = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, v) };
+    assert.equal(loadAdifBand(storage), '2m');
+    saveAdifBand('70cm', storage);
+    assert.equal(loadAdifBand(storage), '70cm');
+    saveAdifBand('bogus', storage);
+    assert.equal(loadAdifBand(storage), '2m');
+  });
+});
+
+it('summarizes a logbook upload', () => {
+  assert.equal(uploadSummary({ sent: 3, duplicates: 0, failed: 0, remaining: 0 }), '3 sent');
+  assert.equal(
+    uploadSummary({ sent: 1, duplicates: 2, failed: 1, remaining: 4 }),
+    '1 sent, 2 already there, 1 rejected, 4 still to send',
+  );
 });

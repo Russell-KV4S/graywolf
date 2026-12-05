@@ -87,6 +87,11 @@ func TestTwoDeviceAprsOtaSync(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	chase, qsl := "599 EM63", "73 thanks"
+	if _, err := otaA.UpdateMessages(ctx, aprsota.UpdateMessagesRequest{ChaseMessage: &chase, QSLMessage: &qsl}); err != nil {
+		t.Fatal(err)
+	}
+
 	run(engA)
 	// An idle device syncing for the first time must receive, not overwrite.
 	run(engB)
@@ -96,6 +101,22 @@ func TestTwoDeviceAprsOtaSync(t *testing.T) {
 	}
 	if b.Config.DefaultVia != "rf_only" || b.Config.AutoBeacon || b.Config.HasToken {
 		t.Fatalf("B config = %+v; want prefs without the token", b.Config)
+	}
+
+	if b.Config.ChaseMessage != chase || b.Config.QSLMessage != qsl {
+		t.Fatalf("B messages = %q / %q", b.Config.ChaseMessage, b.Config.QSLMessage)
+	}
+
+	// Clearing one on B reaches A and leaves the other alone.
+	time.Sleep(20 * time.Millisecond)
+	blank := ""
+	if _, err := otaB.UpdateMessages(ctx, aprsota.UpdateMessagesRequest{ChaseMessage: &blank}); err != nil {
+		t.Fatal(err)
+	}
+	run(engB)
+	run(engA)
+	if got := snap(otaA).Config; got.ChaseMessage != "" || got.QSLMessage != qsl {
+		t.Fatalf("A messages after clear = %q / %q", got.ChaseMessage, got.QSLMessage)
 	}
 
 	// Ending the op on B reaches A, and repeated passes add no duplicates.

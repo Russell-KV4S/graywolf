@@ -85,6 +85,17 @@ func mergeMessages(ctx context.Context, store *configstore.Store, msgs []configs
 			return changed, err
 		}
 
+		handled, updated, err := mergeBackfilled(db, in)
+		if err != nil {
+			return changed, err
+		}
+		if handled {
+			if updated {
+				changed++
+			}
+			continue
+		}
+
 		row := in
 		row.ID = 0
 		row.DeletedAt = gorm.DeletedAt{}
@@ -97,6 +108,50 @@ func mergeMessages(ctx context.Context, store *configstore.Store, msgs []configs
 		changed++
 	}
 	return changed, nil
+}
+
+// mergeBackfilled pairs messages when one side was imported from aprs.fi.
+// Those copies usually lack a message id and carry aprs.fi's timestamp, so
+// the strict match above misses them. handled reports that in is already
+// represented locally; updated that the local row changed.
+func mergeBackfilled(db *gorm.DB, in configstore.Message) (handled, updated bool, err error) {
+	if in.ThreadKind != "dm" {
+		return false, false, nil
+	}
+	incomingIsBackfill := in.Source == configstore.MessageSourceAprsFi
+	old, err := configstore.FindBackfillMatch(db, in.FromCall, in.ToCall, in.Text, in.CreatedAt, !incomingIsBackfill)
+	if err != nil || old == nil {
+		return false, false, err
+	}
+	if old.DeletedAt.Valid {
+		return true, false, nil
+	}
+	updates := map[string]any{}
+	if !incomingIsBackfill {
+		// Replace the aprs.fi stand-in with the other device's real copy.
+		updates["source"] = in.Source
+		updates["msg_id"] = in.MsgID
+		updates["path"] = in.Path
+		updates["via"] = in.Via
+		updates["raw_tnc2"] = in.RawTNC2
+		updates["channel"] = in.Channel
+	}
+	if ackRank(in.AckState) > ackRank(old.AckState) {
+		updates["ack_state"] = in.AckState
+		if in.AckedAt != nil {
+			updates["acked_at"] = in.AckedAt
+		}
+	}
+	if old.Unread && !in.Unread {
+		updates["unread"] = false
+	}
+	if len(updates) == 0 {
+		return true, false, nil
+	}
+	if err := db.Model(&configstore.Message{}).Where("id = ?", old.ID).Updates(updates).Error; err != nil {
+		return false, false, err
+	}
+	return true, true, nil
 }
 
 func mergeBulletins(ctx context.Context, store *configstore.Store, bulletins []configstore.Bulletin) (int, error) {

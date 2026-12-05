@@ -131,6 +131,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/aprsfi/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get aprs.fi backfill settings */
+        get: operations["getAprsFiConfig"];
+        /** Update aprs.fi backfill settings */
+        put: operations["updateAprsFiConfig"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/aprsfi/fetch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Backfill messages from aprs.fi */
+        post: operations["fetchAprsFi"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/aprsfi/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Test an aprs.fi API key */
+        post: operations["testAprsFi"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/aprsota/api/operators/{callsign}": {
         parameters: {
             query?: never;
@@ -302,6 +354,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/aprsota/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update APRS OTA one-click messages */
+        put: operations["updateAprsOtaMessages"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/aprsota/qsos": {
         parameters: {
             query?: never;
@@ -364,6 +433,57 @@ export interface paths {
         get: operations["getAprsOtaState"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/aprsota/uploads/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update APRS OTA logbook upload credentials */
+        put: operations["updateAprsOtaUploadCredentials"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/aprsota/uploads/{service}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upload the APRS OTA logbook to QRZ or eQSL */
+        post: operations["uploadAprsOtaLog"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/aprsota/uploads/{service}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Test APRS OTA logbook upload credentials */
+        post: operations["testAprsOtaUploadLogin"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2675,9 +2795,19 @@ export interface components {
             api_base_url?: string;
             auto_beacon?: boolean;
             beacon_id?: number;
+            chase_message?: string;
             default_via?: string;
+            eqsl_user?: string;
+            has_eqsl_password?: boolean;
+            has_qrz_key?: boolean;
             has_token?: boolean;
+            /**
+             * @description MessagesSaved is false until the one-click messages are first saved or
+             *     received from another device.
+             */
+            messages_saved?: boolean;
             ota_user_id?: string;
+            qsl_message?: string;
         };
         "aprsota.Country": {
             code?: string;
@@ -2692,6 +2822,10 @@ export interface components {
             msg_id?: string;
             text?: string;
             via?: string;
+        };
+        "aprsota.LoginCheck": {
+            message?: string;
+            ok?: boolean;
         };
         "aprsota.Op": {
             callsign?: string;
@@ -2923,6 +3057,21 @@ export interface components {
             points?: number;
             qsos?: number;
         };
+        "aprsota.UploadError": {
+            reason?: string;
+            station?: string;
+            worked_at?: string;
+        };
+        "aprsota.UploadResult": {
+            duplicates?: number;
+            errors?: components["schemas"]["aprsota.UploadError"][];
+            failed?: number;
+            remaining?: number;
+            sent?: number;
+            service?: string;
+            /** @description Stopped explains why the run ended early, when it did. */
+            stopped?: string;
+        };
         "aprsota.Water": {
             kind?: string;
             name?: string;
@@ -3092,6 +3241,40 @@ export interface components {
             id?: number;
             listen_addr?: string;
         };
+        "dto.AprsFiConfigRequest": {
+            /** @description empty keeps the saved key */
+            api_key?: string;
+            /** @description removes the saved key */
+            clear_api_key?: boolean;
+            enabled?: boolean;
+            /** @description comma-separated call signs */
+            extra_calls?: string;
+        };
+        "dto.AprsFiConfigResponse": {
+            enabled?: boolean;
+            extra_calls?: string;
+            has_api_key?: boolean;
+            last_error?: string;
+            last_fetch_at?: string;
+        };
+        "dto.AprsFiFetchRequest": {
+            /** @description operator pressed the button */
+            force?: boolean;
+            /** @description empty fetches the inbox */
+            peer?: string;
+        };
+        "dto.AprsFiFetchResponse": {
+            imported?: number;
+            /** @description throttled; nothing was requested */
+            skipped?: boolean;
+        };
+        "dto.AprsFiTestRequest": {
+            api_key?: string;
+        };
+        "dto.AprsFiTestResponse": {
+            /** @description messages aprs.fi returned for our calls */
+            found?: number;
+        };
         "dto.AprsOtaBeaconRequest": {
             beacon_id?: number;
         };
@@ -3107,9 +3290,27 @@ export interface components {
             clear_token?: boolean;
             default_via?: string;
         };
+        "dto.AprsOtaMessagesRequest": {
+            chase_message?: string;
+            qsl_message?: string;
+        };
         "dto.AprsOtaQSOsResponse": {
+            /** @description PendingUploads counts, per logbook service, the QSOs not yet accepted. */
+            pending_uploads?: {
+                [key: string]: number;
+            };
             qsos?: components["schemas"]["aprsota.QSOEntry"][];
             stats?: components["schemas"]["aprsota.Stats"];
+        };
+        "dto.AprsOtaUploadCredentialsRequest": {
+            clear_eqsl?: boolean;
+            clear_qrz?: boolean;
+            eqsl_password?: string;
+            eqsl_user?: string;
+            qrz_key?: string;
+        };
+        "dto.AprsOtaUploadRequest": {
+            band?: string;
         };
         "dto.AprsOtaValidateTokenRequest": {
             api_token?: string;
@@ -5496,6 +5697,182 @@ export interface operations {
             };
         };
     };
+    getAprsFiConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["dto.AprsFiConfigResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["webtypes.ErrorResponse"];
+                };
+            };
+        };
+    };
+    updateAprsFiConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Settings */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["dto.AprsFiConfigRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["dto.AprsFiConfigResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["webtypes.ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["webtypes.ErrorResponse"];
+                };
+            };
+        };
+    };
+    fetchAprsFi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description What to fetch */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["dto.AprsFiFetchRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["dto.AprsFiFetchResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["webtypes.ErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["webtypes.ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["webtypes.ErrorResponse"];
+                };
+            };
+        };
+    };
+    testAprsFi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Key to test; empty uses the saved key */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["dto.AprsFiTestRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["dto.AprsFiTestResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["webtypes.ErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["webtypes.ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["webtypes.ErrorResponse"];
+                };
+            };
+        };
+    };
     getAprsOtaOperator: {
         parameters: {
             query?: never;
@@ -6126,6 +6503,49 @@ export interface operations {
             };
         };
     };
+    updateAprsOtaMessages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Messages */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["dto.AprsOtaMessagesRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["aprsota.ConfigView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["webtypes.ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["webtypes.ErrorResponse"];
+                };
+            };
+        };
+    };
     listAprsOtaQSOs: {
         parameters: {
             query?: never;
@@ -6257,6 +6677,222 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["aprsota.Snapshot"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["webtypes.ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["webtypes.ErrorResponse"];
+                };
+            };
+        };
+    };
+    updateAprsOtaUploadCredentials: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Credentials */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["dto.AprsOtaUploadCredentialsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["aprsota.ConfigView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["webtypes.ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["webtypes.ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["webtypes.ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["webtypes.ErrorResponse"];
+                };
+            };
+        };
+    };
+    uploadAprsOtaLog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description qrz or eqsl */
+                service: string;
+            };
+            cookie?: never;
+        };
+        /** @description Upload options */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["dto.AprsOtaUploadRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["aprsota.UploadResult"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["webtypes.ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["webtypes.ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["webtypes.ErrorResponse"];
+                };
+            };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["webtypes.ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["webtypes.ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["webtypes.ErrorResponse"];
+                };
+            };
+        };
+    };
+    testAprsOtaUploadLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description qrz or eqsl */
+                service: string;
+            };
+            cookie?: never;
+        };
+        /** @description Unsaved credentials; blank fields use the stored ones */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["dto.AprsOtaUploadCredentialsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["aprsota.LoginCheck"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["webtypes.ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["webtypes.ErrorResponse"];
+                };
+            };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["webtypes.ErrorResponse"];
                 };
             };
             /** @description Internal Server Error */

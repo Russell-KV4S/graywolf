@@ -2416,3 +2416,23 @@ Source: [`../../web/src/components/messages/MessageThread.svelte`](../../web/src
 [`../../web/src/lib/messagesStore.svelte.js`](../../web/src/lib/messagesStore.svelte.js)
 (`adjustUnread`),
 [`../../web/src/lib/unread-batch-core.js`](../../web/src/lib/unread-batch-core.js).
+
+### 71. aprs.fi backfill is on-demand, receive-only history (fork only)
+
+- **No timers.** `pkg/aprsfi` is driven only by the Messages route and the
+  Test button. The aprs.fi API terms forbid background polling and require
+  per-user keys, an identifying User-Agent, and a visible credit link.
+- **Importing never transmits.** Backfilled rows bypass the router: no
+  auto-ACK, no `NextRetryAt`, no inbound observers (Actions, APRS OTA).
+- **De-dup is looser than usual.** aprs.fi copies usually have no msgid and
+  carry aprs.fi's first-heard time, so they pair on from + to + text within
+  `configstore.BackfillMatchWindow` (1 h). Every path that can create a
+  second copy must use `FindBackfillMatch`: import, live router
+  (`adoptBackfill`) and sync merge (`mergeBackfilled`). Soft-deleted rows
+  block re-import. Identical text repeated to the same station within the
+  window imports once.
+- **The API key must not reach logs.** It travels in the query string, so
+  `*url.Error` is unwrapped before returning transport errors.
+
+*Why:* an ACK or retry for an hours-old message would put stale traffic on
+the air, and a strict msgid match would double every message across devices.

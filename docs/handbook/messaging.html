@@ -373,6 +373,33 @@
       OTP-protected fire to many callsigns at once would be a footgun.
     </p>
 
+    <h2>Backfilling missed messages from aprs.fi</h2>
+
+    <p>
+      Graywolf can pull direct messages from
+      <a href="https://aprs.fi/">aprs.fi</a> that it never heard itself:
+      ones that arrived while it was off, and ones you sent from another
+      radio or app. Under <strong>Messaging settings</strong>, enter the
+      API key from your <a href="https://aprs.fi/account/">aprs.fi
+      account page</a>, press <strong>Test</strong>, enable backfill and
+      save. Add any other SSIDs you receive messages on.
+    </p>
+
+    <ul>
+      <li>Graywolf asks aprs.fi only while you are viewing messages: the
+      inbox when you open Messages, and a conversation when you open it.
+      <strong>Fetch missed</strong> asks again right away.</li>
+      <li>aprs.fi returns at most the 10 latest messages per request, so a
+      long absence can leave gaps. Sent messages are found by looking up
+      the other station, and the limit covers messages to that station
+      from everyone.</li>
+      <li>Imported messages carry an <strong>aprs.fi</strong> badge. They
+      are never acknowledged, retried or transmitted, they do not trigger
+      Actions, and blocked call signs stay blocked.</li>
+      <li>The API key stays on this install. Imported messages reach your
+      other devices through cross-device sync if you use it.</li>
+    </ul>
+
     <h2>Edge cases</h2>
 
     <ul>

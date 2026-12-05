@@ -9,6 +9,10 @@
     buildDoneCommand,
     buildPlanCommand,
     buildBlastCommand,
+    loadSavedMessage,
+    saveMessage,
+    syncedMessage,
+    SYNCED_MESSAGE_FIELDS,
   } from '../../lib/aprsOtaHelpers.js';
 
   let {
@@ -17,12 +21,15 @@
     target = '',
     defaultVia = 'is_fallback',
     sending = false,
+    config,
+    onsavemessages,
     onsubmit,
   } = $props();
 
   let text = $state('');
   let planWhen = $state('');
   let via = $state('is_fallback');
+  let saved = $state(null);
 
   // Reset the form only when the window opens. Everything else is read
   // untracked: the page reloads its snapshot every 10 s, and tracking
@@ -30,7 +37,8 @@
   $effect(() => {
     if (!open) return;
     untrack(() => {
-      text = mode === 'QSL' ? '73' : '';
+      saved = SYNCED_MESSAGE_FIELDS[mode] ? syncedMessage(mode, config) : loadSavedMessage(mode);
+      text = saved ?? (mode === 'QSL' ? '73' : '');
       planWhen = '';
       via = defaultVia || 'is_fallback';
     });
@@ -83,6 +91,24 @@
     return true;
   });
 
+  // CHASE and QSL go to the server so they sync; the rest stay in this browser.
+  async function storeDefault(body) {
+    const field = SYNCED_MESSAGE_FIELDS[mode];
+    if (!field) {
+      saved = saveMessage(mode, body);
+    } else if (await onsavemessages?.({ [field]: body.trim() })) {
+      saved = body.trim() || null;
+    }
+  }
+
+  function saveDefault() {
+    return storeDefault(text);
+  }
+
+  function clearDefault() {
+    return storeDefault('');
+  }
+
   function submit() {
     if (!canSubmit) return;
     onsubmit?.({ text: commandPreview, via: rfOnly ? 'rf_only' : via });
@@ -97,8 +123,8 @@
   <div class="ota-modal-body">
     {#if mode === 'PLAN'}
       <label class="ota-field">
-        <span class="ota-label">Start time (UTC or relative, e.g. 1800z, +2h, 2026-12-03 18:00)</span>
-        <Input bind:value={planWhen} placeholder="e.g. 1800z or +2h" />
+        <span class="ota-label">Start time in UTC, no spaces (up to 7 days ahead)</span>
+        <Input bind:value={planWhen} placeholder="e.g. 2026-12-05T18:30Z" />
       </label>
     {/if}
 
@@ -110,6 +136,22 @@
         onkeydown={(e) => { if (e.key === 'Enter') submit(); }}
       />
     </label>
+
+    <div class="ota-saved-row">
+      <Button size="sm" onclick={saveDefault} disabled={!text.trim() || text.trim() === saved}>
+        {text.trim() && text.trim() === saved ? 'Saved as default' : 'Save as default'}
+      </Button>
+      {#if saved}
+        <Button size="sm" variant="ghost" onclick={clearDefault}>Clear saved</Button>
+      {/if}
+    </div>
+
+    {#if mode === 'CHASE' || mode === 'QSL'}
+      <p class="ota-note">
+        With a saved default, the {mode === 'CHASE' ? 'Chase' : 'QSL'} button sends it without opening
+        this window. Change or clear it on the Settings tab.
+      </p>
+    {/if}
 
     <div class="ota-preview-row">
       <code class="ota-preview-cmd">{commandPreview}</code>
@@ -177,6 +219,10 @@
     border-radius: 6px;
     padding: 8px 10px;
     font-size: 13px;
+  }
+  .ota-saved-row {
+    display: flex;
+    gap: 8px;
   }
   .ota-preview-row {
     display: flex;

@@ -7,6 +7,42 @@
 # route the body references via [text](link) markdown; renderer only
 # accepts internal #/... routes.
 
+- version: "0.14.27"
+  date: "2026-12-04"
+  style: info
+  schema_version: 1
+  link: "#/aprs-ota"
+  title: "APRS OTA default messages sync"
+  body: |
+    Your default Chase and QSL messages now sync between devices. Update all of your devices. Messages you saved before are moved over the first time you open the [APRS OTA](#/aprs-ota) page. If your devices have different messages saved, open that page on the one you want to keep first and let it sync before opening it on the others. If a device does not get the messages, restart the one that has them. Your API token and your QRZ and eQSL logins are still not synced.
+
+- version: "0.14.26"
+  date: "2026-12-04"
+  style: info
+  schema_version: 1
+  link: "#/aprs-ota"
+  title: "APRS OTA links and QRZ/eQSL sync"
+  body: |
+    Web addresses in the APRS OTA Bot Console are now clickable. On Android, web links open in your browser. Contacts you have sent to QRZ or eQSL now sync between devices, and show as sent on any device with the same QRZ key or eQSL user. Your logins are still not synced. Update all of your devices, then restart the one you updated first so it shares what it already sent.
+
+- version: "0.14.25"
+  date: "2026-12-04"
+  style: info
+  schema_version: 1
+  link: "#/aprs-ota"
+  title: "Send your log to QRZ and eQSL"
+  body: |
+    APRS OTA can now send your log straight to QRZ and eQSL. Add your QRZ Logbook API key or your eQSL login on the [APRS OTA](#/aprs-ota) Settings tab, use Test to check it, then pick a band on the Logbook tab and click Send. QRZ uploads need an XML Logbook Data subscription or higher. Contacts are labeled with the band you pick, and eQSL contacts relayed over the internet are not yet marked as such. If you saved a default message, Chase and QSL now send it with one click, and you can edit both defaults in Settings. ADIF export now includes the band, so QRZ accepts the file.
+
+- version: "0.14.24"
+  date: "2026-12-04"
+  style: info
+  schema_version: 1
+  link: "#/preferences/messages"
+  title: "Backfill missed messages from aprs.fi"
+  body: |
+    Graywolf can now pull in messages you missed while it was off, and ones you sent from another radio or app, using your own aprs.fi API key. To turn it on, open [Messaging settings](#/preferences/messages), paste your API key, add any other SSIDs you use, and save. Imported messages are marked aprs.fi and are never acknowledged or transmitted. aprs.fi only returns the 10 latest messages per request, so long gaps may not be filled completely.
+
 - version: "0.14.23"
   date: "2026-12-03"
   style: info

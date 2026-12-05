@@ -29,20 +29,43 @@ type SyncPrefs struct {
 	AutoBeacon bool      `json:"auto_beacon"`
 }
 
-// SyncData is one batch of APRS OTA changes. Logbook, award and console rows
-// are additive; session and preferences are last-writer-wins.
+// SyncMessages are the one-click Chase and QSL messages. The newer UpdatedAt
+// wins.
+type SyncMessages struct {
+	UpdatedAt time.Time `json:"updated_at"`
+	Chase     string    `json:"chase"`
+	QSL       string    `json:"qsl"`
+}
+
+// SyncUpload says a logbook service has accepted a QSO. Service carries the
+// account fingerprint (see uploadScope), never the credentials. The QSO is
+// named by its content because row IDs differ between devices.
+type SyncUpload struct {
+	Service    string    `json:"service"`
+	Role       string    `json:"role"`
+	Station    string    `json:"station"`
+	Text       string    `json:"text"`
+	WorkedAt   time.Time `json:"worked_at"`
+	UploadedAt time.Time `json:"uploaded_at"`
+}
+
+// SyncData is one batch of APRS OTA changes. Logbook, award, console and
+// upload rows are additive; session, preferences and messages are
+// last-writer-wins.
 type SyncData struct {
-	Session    *SyncSession `json:"session,omitempty"`
-	Prefs      *SyncPrefs   `json:"prefs,omitempty"`
-	LastSeenAt *time.Time   `json:"last_seen_at,omitempty"`
-	QSOs       []QSOEntry   `json:"qsos,omitempty"`
-	Awards     []AwardEntry `json:"awards,omitempty"`
-	Feed       []FeedEntry  `json:"feed,omitempty"`
+	Session    *SyncSession  `json:"session,omitempty"`
+	Prefs      *SyncPrefs    `json:"prefs,omitempty"`
+	Messages   *SyncMessages `json:"messages,omitempty"`
+	LastSeenAt *time.Time    `json:"last_seen_at,omitempty"`
+	QSOs       []QSOEntry    `json:"qsos,omitempty"`
+	Awards     []AwardEntry  `json:"awards,omitempty"`
+	Feed       []FeedEntry   `json:"feed,omitempty"`
+	Uploads    []SyncUpload  `json:"uploads,omitempty"`
 }
 
 func (d *SyncData) empty() bool {
-	return d.Session == nil && d.Prefs == nil && d.LastSeenAt == nil &&
-		len(d.QSOs) == 0 && len(d.Awards) == 0 && len(d.Feed) == 0
+	return d.Session == nil && d.Prefs == nil && d.Messages == nil && d.LastSeenAt == nil &&
+		len(d.QSOs) == 0 && len(d.Awards) == 0 && len(d.Feed) == 0 && len(d.Uploads) == 0
 }
 
 func qsoSyncKey(q QSOEntry) string {
@@ -55,6 +78,24 @@ func awardSyncKey(a AwardEntry) string {
 
 func feedSyncKey(f FeedEntry) string {
 	return fmt.Sprintf("f|%s|%s|%s|%s|%d", f.Kind, f.FromCall, f.MsgID, f.Text, f.CreatedAt.Unix())
+}
+
+func uploadSyncKey(service string, q QSOEntry) string {
+	return "u|" + service + "|" + qsoSyncKey(q)
+}
+
+// matchQSO finds the local row for a QSO described by another device.
+func matchQSO(qsos []QSOEntry, role, station, text string, workedAt time.Time) (QSOEntry, bool) {
+	var best QSOEntry
+	found := false
+	for _, have := range qsos {
+		gap := have.WorkedAt.Sub(workedAt).Abs()
+		if have.Role == role && have.Station == station && have.Text == text && gap <= syncDedupWindow &&
+			(!found || gap < best.WorkedAt.Sub(workedAt).Abs()) {
+			best, found = have, true
+		}
+	}
+	return best, found
 }
 
 func lastSeenSyncKey(t time.Time) string { return fmt.Sprintf("s|%d", t.UnixNano()) }
@@ -70,6 +111,9 @@ func sessionSignature(st *State) string {
 }
 
 func prefsSignature(c *Config) string { return fmt.Sprintf("%s|%t", c.DefaultVia, c.AutoBeacon) }
+
+// messagesSignature is never empty, so it differs from "nothing sent yet".
+func messagesSignature(chase, qsl string) string { return fmt.Sprintf("%q|%q", chase, qsl) }
 
 var (
 	pristineSession = sessionSignature(NewState())
@@ -108,6 +152,14 @@ func (s *Service) ExportSync(ctx context.Context) (*SyncData, func(), error) {
 		return nil, nil, err
 	}
 
+	if err := s.adoptUploadMarks(ctx, cfg); err != nil {
+		return nil, nil, err
+	}
+	uploads, err := s.store.listUploads(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+
 	s.mu.Lock()
 	stateCopy := s.cloneStateLocked()
 	s.mu.Unlock()
@@ -134,6 +186,19 @@ func (s *Service) ExportSync(ctx context.Context) (*SyncData, func(), error) {
 			data.QSOs = append(data.QSOs, q)
 		}
 	}
+	byID := make(map[int64]QSOEntry, len(qsos))
+	for _, q := range qsos {
+		byID[q.ID] = q
+	}
+	for _, u := range uploads {
+		q, ok := byID[u.QSOID]
+		if ok && add(uploadSyncKey(u.Service, q)) {
+			data.Uploads = append(data.Uploads, SyncUpload{
+				Service: u.Service, Role: q.Role, Station: q.Station, Text: q.Text,
+				WorkedAt: q.WorkedAt, UploadedAt: u.UploadedAt,
+			})
+		}
+	}
 	for _, a := range awards {
 		if add(awardSyncKey(a)) {
 			data.Awards = append(data.Awards, a)
@@ -155,6 +220,11 @@ func (s *Service) ExportSync(ctx context.Context) (*SyncData, func(), error) {
 	if prefsSig != syncBaseline(s.syncPrefs, pristinePrefs) {
 		data.Prefs = &SyncPrefs{UpdatedAt: cfg.UpdatedAt, DefaultVia: cfg.DefaultVia, AutoBeacon: cfg.AutoBeacon}
 	}
+	// Messages never saved here stay out; saved-then-cleared ones still travel.
+	messagesSig := messagesSignature(cfg.ChaseMessage, cfg.QSLMessage)
+	if cfg.MessagesUpdatedAt != nil && messagesSig != s.syncMessages {
+		data.Messages = &SyncMessages{UpdatedAt: *cfg.MessagesUpdatedAt, Chase: cfg.ChaseMessage, QSL: cfg.QSLMessage}
+	}
 	if data.empty() {
 		return nil, func() {}, nil
 	}
@@ -170,6 +240,9 @@ func (s *Service) ExportSync(ctx context.Context) (*SyncData, func(), error) {
 		}
 		if data.Prefs != nil {
 			s.syncPrefs = prefsSig
+		}
+		if data.Messages != nil {
+			s.syncMessages = messagesSig
 		}
 	}
 	return data, commit, nil
@@ -210,6 +283,30 @@ func (s *Service) MergeSync(ctx context.Context, data *SyncData) (int, error) {
 		qsos = append(qsos, row)
 		received = append(received, qsoSyncKey(row))
 		changed++
+	}
+
+	// After the QSOs, so marks find rows that arrived in this batch.
+	marks := make(map[string]map[int64]bool)
+	for _, in := range data.Uploads {
+		q, ok := matchQSO(qsos, in.Role, in.Station, in.Text, in.WorkedAt)
+		if !ok {
+			continue
+		}
+		done := marks[in.Service]
+		if done == nil {
+			if done, err = s.store.UploadedQSOs(ctx, in.Service); err != nil {
+				return changed, err
+			}
+			marks[in.Service] = done
+		}
+		if !done[q.ID] {
+			if err := s.store.MarkUploaded(ctx, q.ID, in.Service, in.UploadedAt); err != nil {
+				return changed, err
+			}
+			done[q.ID] = true
+			changed++
+		}
+		received = append(received, uploadSyncKey(in.Service, q))
 	}
 
 	awards, err := s.store.ListAwards(ctx)
@@ -325,6 +422,24 @@ func (s *Service) MergeSync(ctx context.Context, data *SyncData) (int, error) {
 		}
 	}
 
+	messagesSig := ""
+	if in := data.Messages; in != nil {
+		current, err := s.store.GetConfig(ctx)
+		if err != nil {
+			return changed, err
+		}
+		sig := messagesSignature(in.Chase, in.QSL)
+		at := current.MessagesUpdatedAt
+		if at == nil || (in.UpdatedAt.After(*at) && sig != messagesSignature(current.ChaseMessage, current.QSLMessage)) {
+			next := Config{ChaseMessage: in.Chase, QSLMessage: in.QSL}
+			if err := s.store.SaveMessages(ctx, &next, in.UpdatedAt); err != nil {
+				return changed, err
+			}
+			messagesSig = sig
+			changed++
+		}
+	}
+
 	s.syncMu.Lock()
 	defer s.syncMu.Unlock()
 	for _, k := range received {
@@ -335,6 +450,9 @@ func (s *Service) MergeSync(ctx context.Context, data *SyncData) (int, error) {
 	}
 	if prefsSig != "" {
 		s.syncPrefs = prefsSig
+	}
+	if messagesSig != "" {
+		s.syncMessages = messagesSig
 	}
 	return changed, nil
 }
