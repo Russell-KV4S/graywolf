@@ -7,6 +7,15 @@
 # route the body references via [text](link) markdown; renderer only
 # accepts internal #/... routes.
 
+- version: "0.14.27"
+  date: "2026-12-04"
+  style: info
+  schema_version: 1
+  link: "#/aprs-ota"
+  title: "APRS OTA default messages sync"
+  body: |
+    Your default Chase and QSL messages now sync between devices. Update all of your devices. Messages you saved before are moved over the first time you open the [APRS OTA](#/aprs-ota) page. If your devices have different messages saved, open that page on the one you want to keep first and let it sync before opening it on the others. If a device does not get the messages, restart the one that has them. Your API token and your QRZ and eQSL logins are still not synced.
+
 - version: "0.14.26"
   date: "2026-12-04"
   style: info
