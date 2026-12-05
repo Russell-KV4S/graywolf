@@ -7,6 +7,15 @@
 # route the body references via [text](link) markdown; renderer only
 # accepts internal #/... routes.
 
+- version: "0.14.26"
+  date: "2026-12-04"
+  style: info
+  schema_version: 1
+  link: "#/aprs-ota"
+  title: "APRS OTA links and QRZ/eQSL sync"
+  body: |
+    Web addresses in the APRS OTA Bot Console are now clickable. On Android, web links open in your browser. Contacts you have sent to QRZ or eQSL now sync between devices, and show as sent on any device with the same QRZ key or eQSL user. Your logins are still not synced. Update all of your devices, then restart the one you updated first so it shares what it already sent.
+
 - version: "0.14.25"
   date: "2026-12-04"
   style: info
