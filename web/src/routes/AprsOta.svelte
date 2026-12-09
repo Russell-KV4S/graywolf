@@ -6,6 +6,7 @@
   import OtaOpDetailModal from '../components/aprsota/OtaOpDetailModal.svelte';
   import OtaLogbookTab from '../components/aprsota/OtaLogbookTab.svelte';
   import OtaSettingsTab from '../components/aprsota/OtaSettingsTab.svelte';
+  import LinkedText from '../components/LinkedText.svelte';
   import {
     getAprsOtaState,
     sendAprsOtaCommand,
@@ -16,10 +17,16 @@
     listAprsOtaPlans,
     listAprsOtaRecentOps,
     getAprsOtaOpDetail,
+    updateAprsOtaMessages,
   } from '../api/aprsota.js';
   import {
     MAX_APRS_TEXT,
+    COMMAND_HELP,
     isRFOnlyCommand,
+    savedCommand,
+    saveMessage,
+    browserMessagesToImport,
+    SYNCED_MESSAGE_FIELDS,
     sortOps,
     formatMinutesLeft,
     formatOtaDistance,
@@ -30,6 +37,7 @@
 
   let snap = $state(null);
   let qsos = $state([]);
+  let pendingUploads = $state({});
   let loading = $state(true);
   let sending = $state(false);
   let refreshing = $state(false);
@@ -114,12 +122,15 @@
       ]);
       snap = s;
       aprsOtaStore.setFromSnapshot(s);
+      await importBrowserMessages();
+      await markConsoleRead();
       if (!viaInitialized && s?.config?.default_via) {
         cmdVia = s.config.default_via;
         viaInitialized = true;
       }
       if (qResp && Array.isArray(qResp.qsos)) {
         qsos = qResp.qsos;
+        pendingUploads = qResp.pending_uploads || {};
       }
     } catch (e) {
       if (!silent) {
@@ -133,26 +144,72 @@
   onMount(() => {
     loadAll();
     const timer = setInterval(() => loadAll(true), 10_000);
-    return () => clearInterval(timer);
+    // Replies that arrived while the window was hidden are read on return.
+    const onVisible = () => { markConsoleRead(); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   });
 
-  async function openConsoleTab() {
-    tab = 'console';
-    if (unreadCount > 0) {
-      try {
-        await markAprsOtaRead();
-        if (snap) snap = { ...snap, unread_count: 0 };
-        aprsOtaStore.setFromSnapshot(snap);
-      } catch {
-        // Ignore read-mark errors.
-      }
+  // Bot replies count as read whenever the Bot Console is on screen, including
+  // ones that arrive while it is already open.
+  async function markConsoleRead() {
+    if (tab !== 'console' || document.visibilityState !== 'visible') return;
+    if (!snap?.unread_count) return;
+    try {
+      await markAprsOtaRead();
+      if (snap) snap = { ...snap, unread_count: 0 };
+      aprsOtaStore.setFromSnapshot(snap);
+    } catch {
+      // Ignore read-mark errors; the next reload tries again.
     }
+  }
+
+  // Moves Chase and QSL defaults saved in this browser by an earlier version to
+  // the server, once, so they sync.
+  async function importBrowserMessages() {
+    const request = browserMessagesToImport(snap?.config);
+    if (!request) return;
+    try {
+      const next = await updateAprsOtaMessages(request);
+      for (const mode of Object.keys(SYNCED_MESSAGE_FIELDS)) saveMessage(mode, '');
+      snap = { ...snap, config: next };
+    } catch {
+      // The browser copy stays; the next reload tries again.
+    }
+  }
+
+  // Returns true when the one-click messages were saved.
+  async function saveMessages(request) {
+    try {
+      const next = await updateAprsOtaMessages(request);
+      if (snap) snap = { ...snap, config: next };
+      return true;
+    } catch (e) {
+      toasts.error(e?.message || 'Failed to save default messages.');
+      return false;
+    }
+  }
+
+  function openConsoleTab() {
+    tab = 'console';
+    return markConsoleRead();
   }
 
   function openAction(mode, target = '') {
     actionMode = mode;
     actionTarget = target;
     actionOpen = true;
+  }
+
+  // Chase and QSL send the operator's saved default at once; without one they
+  // open the dialog.
+  function chaseOrQsl(mode, target) {
+    const command = savedCommand(mode, target, cfg);
+    if (!command) return openAction(mode, target);
+    return sendBotCommand(command, mode === 'QSL' ? 'rf_only' : '');
   }
 
   async function sendBotCommand(text, via = '') {
@@ -333,19 +390,21 @@
 
   <div class="hero-strip">
     {#if !st.hosting}
-      <Button variant="primary" onclick={() => openAction('HOST')} disabled={sending}>
+      <Button variant="primary" title={COMMAND_HELP.HOST} onclick={() => openAction('HOST')} disabled={sending}>
         Host an Op
       </Button>
       <Button onclick={() => handleBeacon(0)} disabled={beaconing}>
         {beaconing ? 'Beaconing…' : 'Send Beacon'}
       </Button>
       <Button
+        title={COMMAND_HELP.PING}
         onclick={() => sendBotCommand('PING')}
         disabled={sending || Boolean(cooldowns.PING)}
       >
         {cooldowns.PING ? `Ping (${cooldowns.PING}s)` : 'Ping Bot'}
       </Button>
       <Button
+        title={COMMAND_HELP.CQ}
         onclick={() => sendBotCommand('CQ!')}
         disabled={sending || Boolean(cooldowns.CQ)}
       >
@@ -360,6 +419,7 @@
       </div>
       <Button
         size="sm"
+        title={COMMAND_HELP.STAY}
         onclick={() => sendBotCommand('STAY')}
         disabled={sending || Boolean(cooldowns.STAY)}
       >
@@ -367,15 +427,16 @@
       </Button>
       <Button
         size="sm"
+        title={COMMAND_HELP.CHASERS}
         onclick={() => sendBotCommand('CHASERS!')}
         disabled={sending || Boolean(cooldowns.CHASERS)}
       >
         {cooldowns.CHASERS ? `Chasers (${cooldowns.CHASERS}s)` : 'Refresh Chasers'}
       </Button>
-      <Button size="sm" onclick={() => openAction('BLAST')} disabled={sending}>
+      <Button size="sm" title={COMMAND_HELP.BLAST} onclick={() => openAction('BLAST')} disabled={sending}>
         Blast
       </Button>
-      <Button size="sm" variant="danger" onclick={() => openAction('DONE')} disabled={sending}>
+      <Button size="sm" variant="danger" title={COMMAND_HELP.DONE} onclick={() => openAction('DONE')} disabled={sending}>
         End Op
       </Button>
     {/if}
@@ -391,7 +452,7 @@
         {#each st.chasers as chaser}
           <div class="chaser-chip">
             <span class="chaser-call">{chaser}</span>
-            <Button size="sm" variant="primary" onclick={() => openAction('QSL', chaser)}>
+            <Button size="sm" variant="primary" disabled={sending} onclick={() => chaseOrQsl('QSL', chaser)}>
               QSL
             </Button>
           </div>
@@ -525,7 +586,8 @@
                   <Button
                     size="sm"
                     variant={op.worked ? 'secondary' : 'primary'}
-                    onclick={() => openAction('CHASE', op.station)}
+                    disabled={sending}
+                    onclick={() => chaseOrQsl('CHASE', op.station)}
                   >
                     {op.worked ? 'Chase Again' : 'Chase'}
                   </Button>
@@ -609,14 +671,15 @@
           {@const base = qcmd.replace('!', '')}
           <Button
             size="sm"
+            title={COMMAND_HELP[base]}
             disabled={sending || Boolean(cooldowns[base])}
             onclick={() => sendBotCommand(qcmd)}
           >
             {cooldowns[base] ? `${qcmd} (${cooldowns[base]}s)` : qcmd}
           </Button>
         {/each}
-        <Button size="sm" disabled={sending} onclick={() => openAction('PLAN')}>PLAN…</Button>
-        <Button size="sm" disabled={sending} onclick={() => openAction('BLAST')}>BLAST…</Button>
+        <Button size="sm" title={COMMAND_HELP.PLAN} disabled={sending} onclick={() => openAction('PLAN')}>PLAN</Button>
+        <Button size="sm" title={COMMAND_HELP.BLAST} disabled={sending} onclick={() => openAction('BLAST')}>BLAST</Button>
       </div>
 
       <div class="feed-box" use:stickToBottom={feed.at(-1)}>
@@ -628,18 +691,18 @@
           {#each feed as entry}
             {#if entry.kind === 'note'}
               <div class="feed-note">
-                <span>{entry.text}</span>
+                <span><LinkedText text={entry.text} /></span>
                 <span class="feed-time">{fmtTime(entry.created_at)}</span>
               </div>
             {:else if entry.kind === 'data'}
               <div class="feed-data">
-                <code>{entry.text}</code>
+                <code><LinkedText text={entry.text} /></code>
                 <span class="feed-time">{fmtTime(entry.created_at)}</span>
               </div>
             {:else}
               <div class="feed-row" class:out={entry.kind === 'out'}>
                 <div class="bubble" class:out={entry.kind === 'out'}>
-                  <div class="bubble-text">{entry.text}</div>
+                  <div class="bubble-text"><LinkedText text={entry.text} /></div>
                   <div class="bubble-meta">
                     <span>{fmtTime(entry.created_at)}</span>
                     {#if entry.via}<span>· {entry.via}</span>{/if}
@@ -688,12 +751,16 @@
       {stats}
       {awards}
       hasToken={cfg.has_token}
+      config={cfg}
+      pending={pendingUploads}
+      onuploaded={() => loadAll(true)}
     />
   {:else}
     <OtaSettingsTab
       ourCall={snap?.our_call || ''}
       config={cfg}
       onupdated={() => loadAll(true)}
+      onsavemessages={saveMessages}
     />
   {/if}
 </div>
@@ -704,6 +771,8 @@
   target={actionTarget}
   defaultVia={cfg.default_via}
   {sending}
+  config={cfg}
+  onsavemessages={saveMessages}
   onsubmit={handleModalSubmit}
 />
 
@@ -712,7 +781,7 @@
   loading={detailLoading}
   error={detailError}
   detail={detailData}
-  onchase={(station) => openAction('CHASE', station)}
+  onchase={(station) => chaseOrQsl('CHASE', station)}
 />
 
 <style>

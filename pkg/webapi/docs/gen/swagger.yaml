@@ -474,11 +474,26 @@ definitions:
         type: boolean
       beacon_id:
         type: integer
+      chase_message:
+        type: string
       default_via:
         type: string
+      eqsl_user:
+        type: string
+      has_eqsl_password:
+        type: boolean
+      has_qrz_key:
+        type: boolean
       has_token:
         type: boolean
+      messages_saved:
+        description: |-
+          MessagesSaved is false until the one-click messages are first saved or
+          received from another device.
+        type: boolean
       ota_user_id:
+        type: string
+      qsl_message:
         type: string
     type: object
   aprsota.Country:
@@ -505,6 +520,13 @@ definitions:
         type: string
       via:
         type: string
+    type: object
+  aprsota.LoginCheck:
+    properties:
+      message:
+        type: string
+      ok:
+        type: boolean
     type: object
   aprsota.Op:
     properties:
@@ -960,6 +982,35 @@ definitions:
       qsos:
         type: integer
     type: object
+  aprsota.UploadError:
+    properties:
+      reason:
+        type: string
+      station:
+        type: string
+      worked_at:
+        type: string
+    type: object
+  aprsota.UploadResult:
+    properties:
+      duplicates:
+        type: integer
+      errors:
+        items:
+          $ref: '#/definitions/aprsota.UploadError'
+        type: array
+      failed:
+        type: integer
+      remaining:
+        type: integer
+      sent:
+        type: integer
+      service:
+        type: string
+      stopped:
+        description: Stopped explains why the run ended early, when it did.
+        type: string
+    type: object
   aprsota.Water:
     properties:
       kind:
@@ -1262,6 +1313,61 @@ definitions:
       listen_addr:
         type: string
     type: object
+  dto.AprsFiConfigRequest:
+    properties:
+      api_key:
+        description: empty keeps the saved key
+        type: string
+      clear_api_key:
+        description: removes the saved key
+        type: boolean
+      enabled:
+        type: boolean
+      extra_calls:
+        description: comma-separated call signs
+        type: string
+    type: object
+  dto.AprsFiConfigResponse:
+    properties:
+      enabled:
+        type: boolean
+      extra_calls:
+        type: string
+      has_api_key:
+        type: boolean
+      last_error:
+        type: string
+      last_fetch_at:
+        type: string
+    type: object
+  dto.AprsFiFetchRequest:
+    properties:
+      force:
+        description: operator pressed the button
+        type: boolean
+      peer:
+        description: empty fetches the inbox
+        type: string
+    type: object
+  dto.AprsFiFetchResponse:
+    properties:
+      imported:
+        type: integer
+      skipped:
+        description: throttled; nothing was requested
+        type: boolean
+    type: object
+  dto.AprsFiTestRequest:
+    properties:
+      api_key:
+        type: string
+    type: object
+  dto.AprsFiTestResponse:
+    properties:
+      found:
+        description: messages aprs.fi returned for our calls
+        type: integer
+    type: object
   dto.AprsOtaBeaconRequest:
     properties:
       beacon_id:
@@ -1289,14 +1395,44 @@ definitions:
       default_via:
         type: string
     type: object
+  dto.AprsOtaMessagesRequest:
+    properties:
+      chase_message:
+        type: string
+      qsl_message:
+        type: string
+    type: object
   dto.AprsOtaQSOsResponse:
     properties:
+      pending_uploads:
+        additionalProperties:
+          type: integer
+        description: PendingUploads counts, per logbook service, the QSOs not yet accepted.
+        type: object
       qsos:
         items:
           $ref: '#/definitions/aprsota.QSOEntry'
         type: array
       stats:
         $ref: '#/definitions/aprsota.Stats'
+    type: object
+  dto.AprsOtaUploadCredentialsRequest:
+    properties:
+      clear_eqsl:
+        type: boolean
+      clear_qrz:
+        type: boolean
+      eqsl_password:
+        type: string
+      eqsl_user:
+        type: string
+      qrz_key:
+        type: string
+    type: object
+  dto.AprsOtaUploadRequest:
+    properties:
+      band:
+        type: string
     type: object
   dto.AprsOtaValidateTokenRequest:
     properties:
@@ -4529,6 +4665,128 @@ paths:
       summary: Update AGW config
       tags:
         - agw
+  /aprsfi/config:
+    get:
+      operationId: getAprsFiConfig
+      produces:
+        - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.AprsFiConfigResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+      security:
+        - CookieAuth: []
+      summary: Get aprs.fi backfill settings
+      tags:
+        - messages
+    put:
+      consumes:
+        - application/json
+      operationId: updateAprsFiConfig
+      parameters:
+        - description: Settings
+          in: body
+          name: body
+          required: true
+          schema:
+            $ref: '#/definitions/dto.AprsFiConfigRequest'
+      produces:
+        - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.AprsFiConfigResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+      security:
+        - CookieAuth: []
+      summary: Update aprs.fi backfill settings
+      tags:
+        - messages
+  /aprsfi/fetch:
+    post:
+      consumes:
+        - application/json
+      operationId: fetchAprsFi
+      parameters:
+        - description: What to fetch
+          in: body
+          name: body
+          required: true
+          schema:
+            $ref: '#/definitions/dto.AprsFiFetchRequest'
+      produces:
+        - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.AprsFiFetchResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "502":
+          description: Bad Gateway
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+      security:
+        - CookieAuth: []
+      summary: Backfill messages from aprs.fi
+      tags:
+        - messages
+  /aprsfi/test:
+    post:
+      consumes:
+        - application/json
+      operationId: testAprsFi
+      parameters:
+        - description: Key to test; empty uses the saved key
+          in: body
+          name: body
+          required: true
+          schema:
+            $ref: '#/definitions/dto.AprsFiTestRequest'
+      produces:
+        - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.AprsFiTestResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "502":
+          description: Bad Gateway
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+      security:
+        - CookieAuth: []
+      summary: Test an aprs.fi API key
+      tags:
+        - messages
   /aprsota/api/operators/{callsign}:
     get:
       operationId: getAprsOtaOperator
@@ -4932,6 +5190,38 @@ paths:
       summary: Update APRS OTA configuration
       tags:
         - aprs-ota
+  /aprsota/messages:
+    put:
+      consumes:
+        - application/json
+      operationId: updateAprsOtaMessages
+      parameters:
+        - description: Messages
+          in: body
+          name: body
+          required: true
+          schema:
+            $ref: '#/definitions/dto.AprsOtaMessagesRequest'
+      produces:
+        - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/aprsota.ConfigView'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+      security:
+        - CookieAuth: []
+      summary: Update APRS OTA one-click messages
+      tags:
+        - aprs-ota
   /aprsota/qsos:
     get:
       operationId: listAprsOtaQSOs
@@ -5023,6 +5313,148 @@ paths:
       security:
         - CookieAuth: []
       summary: Get APRS OTA state
+      tags:
+        - aprs-ota
+  /aprsota/uploads/{service}:
+    post:
+      consumes:
+        - application/json
+      operationId: uploadAprsOtaLog
+      parameters:
+        - description: qrz or eqsl
+          in: path
+          name: service
+          required: true
+          type: string
+        - description: Upload options
+          in: body
+          name: body
+          required: true
+          schema:
+            $ref: '#/definitions/dto.AprsOtaUploadRequest'
+      produces:
+        - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/aprsota.UploadResult'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "412":
+          description: Precondition Failed
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+      security:
+        - CookieAuth: []
+      summary: Upload the APRS OTA logbook to QRZ or eQSL
+      tags:
+        - aprs-ota
+  /aprsota/uploads/{service}/test:
+    post:
+      consumes:
+        - application/json
+      operationId: testAprsOtaUploadLogin
+      parameters:
+        - description: qrz or eqsl
+          in: path
+          name: service
+          required: true
+          type: string
+        - description: Unsaved credentials; blank fields use the stored ones
+          in: body
+          name: body
+          required: true
+          schema:
+            $ref: '#/definitions/dto.AprsOtaUploadCredentialsRequest'
+      produces:
+        - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/aprsota.LoginCheck'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "412":
+          description: Precondition Failed
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+      security:
+        - CookieAuth: []
+      summary: Test APRS OTA logbook upload credentials
+      tags:
+        - aprs-ota
+  /aprsota/uploads/config:
+    put:
+      consumes:
+        - application/json
+      operationId: updateAprsOtaUploadCredentials
+      parameters:
+        - description: Credentials
+          in: body
+          name: body
+          required: true
+          schema:
+            $ref: '#/definitions/dto.AprsOtaUploadCredentialsRequest'
+      produces:
+        - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/aprsota.ConfigView'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/webtypes.ErrorResponse'
+      security:
+        - CookieAuth: []
+      summary: Update APRS OTA logbook upload credentials
       tags:
         - aprs-ota
   /audio-devices:

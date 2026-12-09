@@ -138,6 +138,7 @@
     if (src === 'rf') return { variant: 'success', label: 'RF' };
     if (src === 'is') return { variant: 'info', label: 'IS' };
     if (src === 'sim') return { variant: 'warning', label: 'Sim' };
+    if (src === 'afi') return { variant: 'default', label: 'aprs.fi' };
     return { variant: 'default', label: src };
   }
   // Normally one badge. A collapsed IS/RF-echo bubble (see

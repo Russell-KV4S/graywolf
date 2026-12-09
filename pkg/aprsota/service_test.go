@@ -67,7 +67,19 @@ func openTestOTADB(t *testing.T) *gorm.DB {
 			default_via TEXT NOT NULL DEFAULT 'is_fallback',
 			auto_beacon INTEGER NOT NULL DEFAULT 1,
 			beacon_id INTEGER NOT NULL DEFAULT 0,
-			updated_at DATETIME NOT NULL
+			updated_at DATETIME NOT NULL,
+			qrz_key TEXT NOT NULL DEFAULT '',
+			eqsl_user TEXT NOT NULL DEFAULT '',
+			eqsl_password TEXT NOT NULL DEFAULT '',
+			chase_message TEXT NOT NULL DEFAULT '',
+			qsl_message TEXT NOT NULL DEFAULT '',
+			messages_updated_at DATETIME
+		)`,
+		`CREATE TABLE aprs_ota_uploads (
+			qso_id INTEGER NOT NULL,
+			service TEXT NOT NULL,
+			uploaded_at DATETIME NOT NULL,
+			PRIMARY KEY (qso_id, service)
 		)`,
 		`CREATE TABLE aprs_ota_state (
 			id INTEGER PRIMARY KEY CHECK (id = 1),
