@@ -17,6 +17,8 @@ import {
   savedCommand,
   browserMessagesToImport,
   uploadSummary,
+  toLocalInputValue,
+  localInputToPlanUtc,
 } from './aprsOtaHelpers.js';
 
 describe('aprsOtaHelpers', () => {
@@ -108,4 +110,21 @@ it('summarizes a logbook upload', () => {
     uploadSummary({ sent: 1, duplicates: 2, failed: 1, remaining: 4 }),
     '1 sent, 2 already there, 1 rejected, 4 still to send',
   );
+});
+
+describe('PLAN start-time picker', () => {
+  it('converts a local datetime-local value to UTC', () => {
+    const local = new Date(2026, 11, 5, 12, 30);
+    const want = local.toISOString().slice(0, 16) + 'Z';
+    assert.equal(localInputToPlanUtc('2026-12-05T12:30'), want);
+  });
+  it('round-trips through toLocalInputValue', () => {
+    const d = new Date(2026, 0, 9, 7, 5);
+    assert.equal(toLocalInputValue(d), '2026-01-09T07:05');
+    assert.equal(localInputToPlanUtc(toLocalInputValue(d)), d.toISOString().slice(0, 16) + 'Z');
+  });
+  it('returns empty for blank or junk input', () => {
+    assert.equal(localInputToPlanUtc(''), '');
+    assert.equal(localInputToPlanUtc('tomorrow'), '');
+  });
 });

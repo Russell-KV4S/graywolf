@@ -13,6 +13,8 @@
     saveMessage,
     syncedMessage,
     SYNCED_MESSAGE_FIELDS,
+    toLocalInputValue,
+    localInputToPlanUtc,
   } from '../../lib/aprsOtaHelpers.js';
 
   let {
@@ -27,7 +29,10 @@
   } = $props();
 
   let text = $state('');
-  let planWhen = $state('');
+  let planLocal = $state(''); // datetime-local value, browser local time
+  let planMin = $state('');
+  let planMax = $state('');
+  const planWhen = $derived(localInputToPlanUtc(planLocal));
   let via = $state('is_fallback');
   let saved = $state(null);
 
@@ -39,7 +44,10 @@
     untrack(() => {
       saved = SYNCED_MESSAGE_FIELDS[mode] ? syncedMessage(mode, config) : loadSavedMessage(mode);
       text = saved ?? (mode === 'QSL' ? '73' : '');
-      planWhen = '';
+      planLocal = '';
+      const now = new Date();
+      planMin = toLocalInputValue(now);
+      planMax = toLocalInputValue(new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000));
       via = defaultVia || 'is_fallback';
     });
   });
@@ -123,8 +131,15 @@
   <div class="ota-modal-body">
     {#if mode === 'PLAN'}
       <label class="ota-field">
-        <span class="ota-label">Start time in UTC, no spaces (up to 7 days ahead)</span>
-        <Input bind:value={planWhen} placeholder="e.g. 2026-12-05T18:30Z" />
+        <span class="ota-label">Start time, your local time (up to 7 days ahead)</span>
+        <input
+          type="datetime-local"
+          class="ota-select ota-datetime"
+          bind:value={planLocal}
+          min={planMin}
+          max={planMax}
+        />
+        <span class="ota-label">{planWhen ? `Sent as ${planWhen} (UTC)` : 'Pick a date and time'}</span>
       </label>
     {/if}
 
@@ -219,6 +234,10 @@
     border-radius: 6px;
     padding: 8px 10px;
     font-size: 13px;
+  }
+  .ota-datetime {
+    color-scheme: dark;
+    font-family: inherit;
   }
   .ota-saved-row {
     display: flex;

@@ -120,6 +120,23 @@ export function buildDoneCommand(signoff) {
   return body ? `DONE ${body}` : 'DONE';
 }
 
+const pad2 = (n) => String(n).padStart(2, '0');
+
+// Value for a datetime-local input (browser local time), e.g. "2026-12-05T12:30".
+export function toLocalInputValue(date) {
+  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}T${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+}
+
+// Converts a datetime-local value (browser local time) to the UTC form the
+// PLAN command takes, e.g. "2026-12-05T18:30Z". Returns '' when unparseable.
+export function localInputToPlanUtc(value) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(String(value || ''));
+  if (!m) return '';
+  const d = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
+  if (Number.isNaN(d.getTime())) return '';
+  return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}T${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}Z`;
+}
+
 export function buildPlanCommand(when, description) {
   const w = String(when || '').trim();
   const d = String(description || '').trim();
