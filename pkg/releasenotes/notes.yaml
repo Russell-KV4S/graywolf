@@ -7,6 +7,15 @@
 # route the body references via [text](link) markdown; renderer only
 # accepts internal #/... routes.
 
+- version: "0.14.28"
+  date: "2026-12-08"
+  style: info
+  schema_version: 1
+  link: "#/aprs-ota"
+  title: "Plan an Op time picker"
+  body: |
+    When you plan an op on the [APRS OTA](#/aprs-ota) page, you now pick the start time with a date and time picker instead of typing it. Pick the time in your own time zone. Graywolf converts it to UTC for you and shows the converted time under the picker. You can plan up to 7 days ahead.
+
 - version: "0.14.27"
   date: "2026-12-04"
   style: info
