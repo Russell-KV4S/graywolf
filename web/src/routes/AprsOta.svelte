@@ -36,6 +36,7 @@
   import { toasts } from '../lib/stores.js';
 
   let snap = $state(null);
+  let nowMs = $state(Date.now());
   let qsos = $state([]);
   let pendingUploads = $state({});
   let loading = $state(true);
@@ -106,8 +107,17 @@
 
   const hostRemainingText = $derived.by(() => {
     if (!st.hosting || !st.host_until) return '';
-    const mins = Math.max(0, Math.floor((new Date(st.host_until).getTime() - Date.now()) / 60000));
+    const mins = Math.max(0, Math.floor((new Date(st.host_until).getTime() - nowMs) / 60000));
     return formatMinutesLeft(mins);
+  });
+
+  const hostCountdown = $derived.by(() => {
+    if (!st.hosting || !st.host_until) return '';
+    const secs = Math.max(0, Math.floor((new Date(st.host_until).getTime() - nowMs) / 1000));
+    const h = Math.floor(secs / 3600);
+    const m = Math.floor((secs % 3600) / 60);
+    const sec = String(secs % 60).padStart(2, '0');
+    return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
   });
 
   const cmdRFOnly = $derived(isRFOnlyCommand(cmdText));
@@ -147,8 +157,10 @@
     // Replies that arrived while the window was hidden are read on return.
     const onVisible = () => { markConsoleRead(); };
     document.addEventListener('visibilitychange', onVisible);
+    const tick = setInterval(() => { nowMs = Date.now(); }, 1000);
     return () => {
       clearInterval(timer);
+      clearInterval(tick);
       document.removeEventListener('visibilitychange', onVisible);
     };
   });
@@ -415,6 +427,9 @@
         <strong>Hosting {snap?.our_call || ''}</strong>
         {#if st.host_description}
           <span class="muted">· {st.host_description}</span>
+        {/if}
+        {#if hostCountdown}
+          <span class="host-countdown" title="Time remaining">⏱ {hostCountdown}</span>
         {/if}
       </div>
       <Button
@@ -813,6 +828,7 @@
     border-radius: 8px;
   }
   .hosting-summary { margin-right: auto; font-size: 13px; }
+  .host-countdown { margin-left: 8px; font-variant-numeric: tabular-nums; color: var(--accent, #f5a623); }
 
   .chasers-card {
     background: var(--bg-secondary);
