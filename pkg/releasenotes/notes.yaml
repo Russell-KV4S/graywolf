@@ -7,6 +7,15 @@
 # route the body references via [text](link) markdown; renderer only
 # accepts internal #/... routes.
 
+- version: "0.14.29"
+  date: "2026-12-13"
+  style: info
+  schema_version: 1
+  link: "#/aprs-ota"
+  title: "Live countdown while hosting"
+  body: |
+    Hosting an op now shows a live countdown timer in the hosting bar, so you can see exactly how long you have left without waiting for the page to refresh. The On Air badge in the page header now counts down smoothly too.
+
 - version: "0.14.28"
   date: "2026-12-08"
   style: info
