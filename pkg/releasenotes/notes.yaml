@@ -7,6 +7,15 @@
 # route the body references via [text](link) markdown; renderer only
 # accepts internal #/... routes.
 
+- version: "0.14.30"
+  date: "2026-12-17"
+  style: info
+  schema_version: 1
+  link: "#/aprs-ota"
+  title: "API token and op details"
+  body: |
+    Opening the details of a single op from the aprsota.org site no longer fails. The API Token box in Settings now explains that the token is free but you request it by email from the aprsota.org operator, and that you should keep it private.
+
 - version: "0.14.29"
   date: "2026-12-13"
   style: info
