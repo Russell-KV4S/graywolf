@@ -48,7 +48,7 @@ jobs:
             arch: amd64
             platform: darwin
             use_cross: false
-          - os: macos-latest
+          - os: macos-15
             target: aarch64-apple-darwin
             arch: arm64
             platform: darwin
