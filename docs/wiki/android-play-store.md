@@ -10,7 +10,7 @@ and [`../../android/app/build.gradle.kts`](../../android/app/build.gradle.kts).
 
 `make bump-point` (or `bump-minor`) is the only manual action a release
 needs. It writes `VERSION`, commits, tags `vX.Y.Z`, and pushes. The tag
-push fires two workflows in parallel: `release.yml` (goreleaser: Linux/macOS/Windows binaries, Docker, `.deb`/`.rpm`, NSIS) and
+push fires two workflows in parallel: `release.yml` (goreleaser: Linux/Windows binaries (macOS is in `release-macos.yml`), Docker, `.deb`/`.rpm`, NSIS) and
 `android.yml`. The Android workflow builds a release-signed `:app` `.aab` +
 `.apk` plus the release-signed Wear OS companion `:wear` APK
 (`graywolf-wear-X.Y.Z.apk`, signed with the identical upload keystore so
