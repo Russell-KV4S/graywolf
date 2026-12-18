@@ -7,6 +7,15 @@
 # route the body references via [text](link) markdown; renderer only
 # accepts internal #/... routes.
 
+- version: "0.14.31"
+  date: "2026-12-17"
+  style: info
+  schema_version: 1
+  link: "#/aprs-ota"
+  title: "Live ops refresh on their own"
+  body: |
+    With an aprsota.org API token saved, the APRS OTA page now checks who is on the air about once a minute while you have it open, so you no longer need to press Refresh. Without a token, use the CQ! button as before.
+
 - version: "0.14.30"
   date: "2026-12-17"
   style: info
