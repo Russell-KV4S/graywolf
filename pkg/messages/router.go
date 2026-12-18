@@ -536,11 +536,19 @@ func (r *Router) persistInbound(
 	received := now
 	row.ReceivedAt = &received
 
-	if err := r.cfg.Store.Insert(ctx, row); err != nil {
-		return err
+	adopted, err := r.cfg.Store.adoptBackfill(ctx, row)
+	if err != nil {
+		r.logger.Warn("messages router backfill match failed", "error", err)
+	}
+	eventType := EventMessageUpdated
+	if !adopted {
+		if err := r.cfg.Store.Insert(ctx, row); err != nil {
+			return err
+		}
+		eventType = EventMessageReceived
 	}
 	r.cfg.EventHub.Publish(Event{
-		Type:       EventMessageReceived,
+		Type:       eventType,
 		MessageID:  row.ID,
 		ThreadKind: row.ThreadKind,
 		ThreadKey:  row.ThreadKey,

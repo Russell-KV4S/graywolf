@@ -34,6 +34,7 @@ import (
 	"time"
 
 	"github.com/chrissnell/graywolf/pkg/actions"
+	"github.com/chrissnell/graywolf/pkg/aprsfi"
 	"github.com/chrissnell/graywolf/pkg/ax25conn"
 	"github.com/chrissnell/graywolf/pkg/configstore"
 	"github.com/chrissnell/graywolf/pkg/igate"
@@ -78,6 +79,7 @@ type Server struct {
 	updatesReloadCh    chan struct{} // signalled when the updates-check toggle flips so the checker re-evaluates immediately
 	updatesChecker     *updatescheck.Checker
 	syncEngine         *gwsync.Engine
+	aprsFi             *aprsfi.Service
 	mapsAuth           *mapsauth.Client   // client for auth.nw5w.com /register; defaulted in NewServer
 	mapsCache          *mapscache.Manager // PMTiles cache; nil until P2-T5 wires it up — handlers return 503 when nil
 	catalog            *mapscatalog.Cache // download catalog cache; nil until wired — handlers return 503 when nil
@@ -332,6 +334,7 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	s.registerTacticals(mux)
 	s.registerUpdates(mux)
 	s.registerSync(mux)
+	s.registerAprsFi(mux)
 	s.registerUnits(mux)
 	s.registerTheme(mux)
 	s.registerMaps(mux)

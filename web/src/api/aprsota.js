@@ -36,6 +36,24 @@ export async function exportAprsOtaADIF(band = '') {
   return res.text();
 }
 
+export function updateAprsOtaMessages(req) {
+  return api.put('/aprsota/messages', req);
+}
+
+export function updateAprsOtaUploadCredentials(req) {
+  return api.put('/aprsota/uploads/config', req);
+}
+
+// service: 'qrz' | 'eqsl'. Sends every QSO the service has not accepted yet.
+export function uploadAprsOtaLog(service, band) {
+  return api.post(`/aprsota/uploads/${encodeURIComponent(service)}`, { band });
+}
+
+// Checks a login without uploading. Blank fields use the saved ones.
+export function testAprsOtaUploadLogin(service, req) {
+  return api.post(`/aprsota/uploads/${encodeURIComponent(service)}/test`, req);
+}
+
 export function getAprsOtaConfig() {
   return api.get('/aprsota/config');
 }
