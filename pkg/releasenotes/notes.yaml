@@ -7,6 +7,15 @@
 # route the body references via [text](link) markdown; renderer only
 # accepts internal #/... routes.
 
+- version: "0.14.33"
+  date: "2026-12-31"
+  style: info
+  schema_version: 1
+  link: "#/messages"
+  title: "Canned messages"
+  body: |
+    Press Canned under the message box to pick a saved message, then change it if you like and press Send. Use Edit to add your own or delete the starters. The list is shared by every phone and computer using your station. Also fixes the Sent filter being cut off on narrow screens.
+
 - version: "0.14.32"
   date: "2026-12-31"
   style: info
