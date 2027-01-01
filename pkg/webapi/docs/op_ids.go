@@ -262,6 +262,7 @@ const (
 	OpDeleteMessage           = "deleteMessage"
 	OpDeleteMessageThread     = "deleteMessageThread"
 	OpMarkMessageRead         = "markMessageRead"
+	OpMarkThreadRead          = "markThreadRead"
 	OpMarkMessageUnread       = "markMessageUnread"
 	OpResendMessage           = "resendMessage"
 	OpListConversations       = "listConversations"
