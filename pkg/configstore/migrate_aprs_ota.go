@@ -75,3 +75,42 @@ func migrateAprsOtaTables(tx *gorm.DB) error {
 	}
 	return nil
 }
+
+// migrateAprsOtaUploads adds the logbook upload (QRZ, eQSL) credentials to
+// aprs_ota_config and creates aprs_ota_uploads, which records the QSOs each
+// service has accepted.
+func migrateAprsOtaUploads(tx *gorm.DB) error {
+	for _, col := range []string{"qrz_key", "eqsl_user", "eqsl_password"} {
+		if tx.Migrator().HasColumn("aprs_ota_config", col) {
+			continue
+		}
+		if err := tx.Exec("ALTER TABLE aprs_ota_config ADD COLUMN " + col + " TEXT NOT NULL DEFAULT ''").Error; err != nil {
+			return err
+		}
+	}
+	return tx.Exec(`CREATE TABLE IF NOT EXISTS aprs_ota_uploads (
+		qso_id      INTEGER  NOT NULL,
+		service     TEXT     NOT NULL,
+		uploaded_at DATETIME NOT NULL,
+		PRIMARY KEY (qso_id, service)
+	)`).Error
+}
+
+// migrateAprsOtaMessages adds the one-click Chase and QSL messages to
+// aprs_ota_config. messages_updated_at stays NULL until they are first saved.
+func migrateAprsOtaMessages(tx *gorm.DB) error {
+	cols := []struct{ name, def string }{
+		{"chase_message", "TEXT NOT NULL DEFAULT ''"},
+		{"qsl_message", "TEXT NOT NULL DEFAULT ''"},
+		{"messages_updated_at", "DATETIME"},
+	}
+	for _, col := range cols {
+		if tx.Migrator().HasColumn("aprs_ota_config", col.name) {
+			continue
+		}
+		if err := tx.Exec("ALTER TABLE aprs_ota_config ADD COLUMN " + col.name + " " + col.def).Error; err != nil {
+			return err
+		}
+	}
+	return nil
+}

@@ -2405,6 +2405,13 @@ it from `bubbleByEl`; otherwise every thread switch leaves the old
 thread's detached bubbles in the map and re-observed on each
 `rebuildIO()`.
 
+The conversation list's mark-read button (`ConversationList.svelte`,
+`markTargetsRead`) clears whole threads with
+`POST /api/messages/threads/{kind}/{key}/read` and follows the same rule.
+The chat window only loads the newest 200 rows and only marks bubbles
+that are scrolled into view, so this endpoint is the one way to clear a
+large backlog.
+
 *Why:* `messages.Service.MarkRead` is plain REST and publishes no event,
 so an unread badge that waits on the poll lags up to 30s behind what the
 operator already read. Any future unread surface should follow the same pattern:
@@ -2416,3 +2423,23 @@ Source: [`../../web/src/components/messages/MessageThread.svelte`](../../web/src
 [`../../web/src/lib/messagesStore.svelte.js`](../../web/src/lib/messagesStore.svelte.js)
 (`adjustUnread`),
 [`../../web/src/lib/unread-batch-core.js`](../../web/src/lib/unread-batch-core.js).
+
+### 71. aprs.fi backfill is on-demand, receive-only history (fork only)
+
+- **No timers.** `pkg/aprsfi` is driven only by the Messages route and the
+  Test button. The aprs.fi API terms forbid background polling and require
+  per-user keys, an identifying User-Agent, and a visible credit link.
+- **Importing never transmits.** Backfilled rows bypass the router: no
+  auto-ACK, no `NextRetryAt`, no inbound observers (Actions, APRS OTA).
+- **De-dup is looser than usual.** aprs.fi copies usually have no msgid and
+  carry aprs.fi's first-heard time, so they pair on from + to + text within
+  `configstore.BackfillMatchWindow` (1 h). Every path that can create a
+  second copy must use `FindBackfillMatch`: import, live router
+  (`adoptBackfill`) and sync merge (`mergeBackfilled`). Soft-deleted rows
+  block re-import. Identical text repeated to the same station within the
+  window imports once.
+- **The API key must not reach logs.** It travels in the query string, so
+  `*url.Error` is unwrapped before returning transport errors.
+
+*Why:* an ACK or retry for an hours-old message would put stale traffic on
+the air, and a strict msgid match would double every message across devices.

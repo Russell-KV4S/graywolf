@@ -18,13 +18,14 @@ import (
 	"github.com/chrissnell/graywolf/pkg/actions"
 	"github.com/chrissnell/graywolf/pkg/agw"
 	"github.com/chrissnell/graywolf/pkg/app/ingress"
-	"github.com/chrissnell/graywolf/pkg/bulletins"
 	"github.com/chrissnell/graywolf/pkg/app/txbackend"
 	"github.com/chrissnell/graywolf/pkg/aprs"
+	"github.com/chrissnell/graywolf/pkg/aprsfi"
 	"github.com/chrissnell/graywolf/pkg/aprsota"
 	"github.com/chrissnell/graywolf/pkg/ax25"
 	"github.com/chrissnell/graywolf/pkg/ax25conn"
 	"github.com/chrissnell/graywolf/pkg/beacon"
+	"github.com/chrissnell/graywolf/pkg/bulletins"
 	"github.com/chrissnell/graywolf/pkg/callsign"
 	"github.com/chrissnell/graywolf/pkg/clocksync"
 	"github.com/chrissnell/graywolf/pkg/configstore"
@@ -1569,6 +1570,7 @@ func (a *App) wireHTTP(ctx context.Context) error {
 	}
 	if a.msgSvc != nil {
 		apiSrv.SetMessagesService(a.msgSvc)
+		apiSrv.SetAprsFiService(aprsfi.NewService(a.store, a.msgSvc, a.cfg.Version))
 	}
 	if a.messagesReload != nil {
 		apiSrv.SetMessagesReload(a.messagesReload)

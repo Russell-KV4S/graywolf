@@ -38,3 +38,16 @@ func TestExportADIF(t *testing.T) {
 		}
 	}
 }
+
+func TestExportADIFBand(t *testing.T) {
+	qsos := []QSOEntry{{Role: "host", Station: "K0TFU", WorkedAt: time.Date(2026, 12, 2, 20, 15, 30, 0, time.UTC)}}
+	for band, want := range map[string]string{
+		"":     "<BAND:2>2m",
+		"  ":   "<BAND:2>2m",
+		"70cm": "<BAND:4>70cm",
+	} {
+		if out := ExportADIF(qsos, "KV4S", "graywolf", "1.0.0", band); !strings.Contains(out, want) {
+			t.Errorf("band %q: missing %q in:\n%s", band, want, out)
+		}
+	}
+}

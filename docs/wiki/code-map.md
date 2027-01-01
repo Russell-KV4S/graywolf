@@ -240,6 +240,19 @@ Mirrors the tactical-callsign machinery end-to-end.
 | REST | `webapi/messages_blocklist.go` — GET/POST/PUT/DELETE `/api/messages/blocklist`; DTO in `webapi/dto/messages.go`; op-ids in `webapi/docs/op_ids.go`. Mutations call `reloadBlocklist` (inline reload + `signalMessagesReload`). Rejects blocking your own call sign. |
 | UI | `web/src/routes/MessagesSettings.svelte` — "Blocked call signs" Box (inline add form + list with enable toggle + remove); client in `api/messages.js`. |
 
+## aprs.fi message backfill (fork only)
+
+Lives only on `local/aprs-fi-link`; never sent upstream. See invariant 71.
+
+| Concern | Where |
+|---|---|
+| API client + fetch policy | `pkg/aprsfi/` -- `client.go` (`what=msg`, User-Agent, API key stripped from transport errors), `service.go` (inbox vs. conversation queries, throttle, backoff, entry classification) |
+| Import / de-dup | `pkg/messages/backfill.go` (`Service.ImportBackfill`; `Store.adoptBackfill`, called by `router.go` `persistInbound`); shared matcher `configstore.FindBackfillMatch` in `pkg/configstore/aprsfi.go` |
+| Cross-device sync | `pkg/sync/merge.go` `mergeBackfilled` |
+| Storage | `configstore.AprsFiConfig` (`aprsfi_configs`, device-local, not synced); imported rows have `Message.Source = "afi"` |
+| REST | `webapi/aprsfi.go` -- GET/PUT `/api/aprsfi/config`, POST `/api/aprsfi/test`, POST `/api/aprsfi/fetch`; wired in `pkg/app/wiring.go` |
+| UI | `web/src/components/messages/AprsFiSettings.svelte` (in MessagesSettings), fetch triggers + credit link in `web/src/routes/Messages.svelte`, badge in `MessageBubble.svelte` |
+
 ## Duplicate IS/RF echo collapsing (display-only)
 
 No-ack senders (`pkg/messages/bots.go`'s `WellKnownBots`, e.g. WXBOT)
@@ -468,3 +481,11 @@ transmitted data stays unacknowledged, or buffered data cannot be sent
 because the peer advertises a zero window, allowing the existing client
 supervisor to reconnect. This is not an idle receive timeout; a silent
 receive-only link remains open. Other platforms retain the existing behavior.
+
+## Canned messages
+
+| Concern | File |
+|---|---|
+| Table, seed-once starters (seeded only when the table is first created, so deleting them all sticks) | `pkg/configstore/messages.go`, `pkg/configstore/store.go` |
+| `GET`/`PUT /api/messages/canned` (PUT replaces the whole list) | `pkg/webapi/canned_messages.go` |
+| Pick list in the compose bar (fills the box, never transmits) | `web/src/components/messages/CannedMessages.svelte` |

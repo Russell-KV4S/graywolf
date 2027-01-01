@@ -4,8 +4,16 @@
     exportAprsOtaADIF,
     getAprsOtaOperator,
     getAprsOtaOperatorScoreboard,
+    uploadAprsOtaLog,
   } from '../../api/aprsota.js';
-  import { adifFilename, formatOtaDistance } from '../../lib/aprsOtaHelpers.js';
+  import {
+    ADIF_BANDS,
+    adifFilename,
+    formatOtaDistance,
+    loadAdifBand,
+    saveAdifBand,
+    uploadSummary,
+  } from '../../lib/aprsOtaHelpers.js';
   import { unitsState } from '../../lib/settings/units-store.svelte.js';
   import { toasts } from '../../lib/stores.js';
 
@@ -15,10 +23,38 @@
     stats = { total: 0, chased: 0, hosted: 0, unique_stations: 0, today: 0, furthest: null },
     awards = [],
     hasToken = false,
+    config = {},
+    pending = {},
+    onuploaded,
   } = $props();
 
   let subView = $state('local'); // 'local' | 'profile'
   let exporting = $state(false);
+  let band = $state(loadAdifBand());
+  let uploading = $state(''); // service being uploaded to, or ''
+  let uploadResult = $state(null);
+
+  const services = $derived([
+    { id: 'qrz', name: 'QRZ', ready: Boolean(config.has_qrz_key) },
+    { id: 'eqsl', name: 'eQSL', ready: Boolean(config.eqsl_user && config.has_eqsl_password) },
+  ]);
+
+  async function upload(service) {
+    uploading = service.id;
+    uploadResult = null;
+    try {
+      const res = await uploadAprsOtaLog(service.id, band);
+      uploadResult = { ...res, name: service.name };
+      const message = `${service.name}: ${uploadSummary(res)}.`;
+      if (res.stopped || res.failed) toasts.error(res.stopped ? `${message} ${res.stopped}` : message);
+      else toasts.success(message);
+    } catch (e) {
+      toasts.error(e?.message || `${service.name} upload failed.`);
+    } finally {
+      uploading = '';
+      onuploaded?.();
+    }
+  }
 
   let lookupCall = $state('');
   let profileLoading = $state(false);
@@ -32,7 +68,7 @@
     }
   });
 
-  async function downloadADIF(band = '') {
+  async function downloadADIF() {
     exporting = true;
     try {
       const content = await exportAprsOtaADIF(band);
@@ -128,15 +164,43 @@
 
     <div class="toolbar">
       <span class="box-title">QSO History</span>
-      <div class="export-btns">
-        <Button size="sm" disabled={exporting || qsos.length === 0} onclick={() => downloadADIF('')}>
+      <div class="export-controls">
+        <label class="band-pick">
+          Band
+          <select bind:value={band} onchange={() => saveAdifBand(band)}>
+            {#each ADIF_BANDS as b}
+              <option value={b}>{b}</option>
+            {/each}
+          </select>
+        </label>
+        <Button size="sm" disabled={exporting || qsos.length === 0} onclick={downloadADIF}>
           Export ADIF
         </Button>
-        <Button size="sm" disabled={exporting || qsos.length === 0} onclick={() => downloadADIF('2m')}>
-          Export ADIF (2m)
-        </Button>
+        {#each services as service}
+          <Button
+            size="sm"
+            variant="primary"
+            disabled={!service.ready || Boolean(uploading) || !pending[service.id]}
+            title={service.ready
+              ? `Upload the contacts ${service.name} does not have yet, as ${band}`
+              : `Add your ${service.name} login on the Settings tab`}
+            onclick={() => upload(service)}
+          >
+            {uploading === service.id ? 'Sending…' : `Send to ${service.name} (${pending[service.id] ?? 0})`}
+          </Button>
+        {/each}
       </div>
     </div>
+
+    {#if uploadResult}
+      <div class="upload-result" role="status">
+        <strong>{uploadResult.name}:</strong> {uploadSummary(uploadResult)}.
+        {#if uploadResult.stopped}<div class="err">{uploadResult.stopped}</div>{/if}
+        {#each uploadResult.errors || [] as problem}
+          <div class="err">{problem.station} ({fmtTime(problem.worked_at)}): {problem.reason}</div>
+        {/each}
+      </div>
+    {/if}
 
     {#if qsos.length === 0}
       <div class="empty-state">
@@ -285,7 +349,23 @@
   }
   .awards-list { display: flex; flex-wrap: wrap; gap: 6px; }
   .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-  .export-btns { display: flex; gap: 8px; }
+  .export-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .upload-result {
+    padding: 8px 12px;
+    border-radius: 6px;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    font-size: 12px;
+  }
+  .band-pick { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-secondary); }
+  .band-pick select {
+    padding: 4px 6px;
+    border-radius: 6px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    font-size: 12px;
+  }
   .box-title { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-secondary); }
   .qso-list { display: flex; flex-direction: column; gap: 8px; }
   .qso-row {
