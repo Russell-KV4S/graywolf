@@ -7,6 +7,15 @@
 # route the body references via [text](link) markdown; renderer only
 # accepts internal #/... routes.
 
+- version: "0.14.32"
+  date: "2026-12-31"
+  style: info
+  schema_version: 1
+  link: "#/messages"
+  title: "Mark a whole conversation read"
+  body: |
+    Tick one or more conversations on the Messages page (or open one) and press the double check button next to Delete. Every message in them is marked read, including old ones further back than the chat shows. Nothing you need to set up.
+
 - version: "0.14.31"
   date: "2026-12-17"
   style: info
