@@ -603,7 +603,7 @@
   .pill {
     font-family: var(--font-mono);
     font-size: 11px;
-    padding: 4px 10px;
+    padding: 4px 7px;
     border-radius: 999px;
     background: transparent;
     color: var(--color-text-muted);

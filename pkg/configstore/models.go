@@ -909,6 +909,14 @@ type MessagePreferences struct {
 	UpdatedAt              time.Time `json:"-"`
 }
 
+// CannedMessage is one operator-written message offered in the compose
+// bar's pick list. Position keeps the operator's order.
+type CannedMessage struct {
+	ID       uint32 `gorm:"primaryKey;autoIncrement" json:"-"`
+	Position int    `gorm:"not null;default:0" json:"-"`
+	Text     string `gorm:"size:200;not null" json:"text"`
+}
+
 // Bulletin represents an APRS bulletin (BLN0–BLN9) or announcement
 // (BLNA–BLNZ). Inbound rows are upserted on (from_call, slot) so each
 // station's per-slot content reflects the most recent received text.
